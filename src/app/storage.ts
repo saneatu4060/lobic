@@ -48,10 +48,17 @@ export async function allCards(): Promise<Card[]> {
   return cards.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** 正解までたどり着いた問題のID */
-export async function solvedIds(): Promise<Set<string>> {
+export type Progress = "clear" | "started";
+
+/** 問題ごとの進み具合。正解までたどり着いたら clear、始めただけなら started。 */
+export async function progressById(): Promise<Map<string, Progress>> {
   const events = await idbLogStore.all();
-  return new Set(events.filter((e) => e.type === "final_answer" && e.correct).map((e) => e.problemId));
+  const out = new Map<string, Progress>();
+  for (const e of events) {
+    if (e.type === "final_answer" && e.correct) out.set(e.problemId, "clear");
+    else if (e.type === "session_start" && !out.has(e.problemId)) out.set(e.problemId, "started");
+  }
+  return out;
 }
 
 /** ブラウザに「この端末のデータを消さないで」と頼む（iPhoneの Safari 対策） */

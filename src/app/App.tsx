@@ -4,7 +4,7 @@ import { checkProblem } from "../core/verify";
 import { problems as allProblems } from "../problems";
 import { STAGE_LABEL, StatusBar, TabBar } from "./parts";
 import { Solve } from "./Solve";
-import { allCards, idbLogStore, solvedIds, type Card } from "./storage";
+import { allCards, idbLogStore, progressById, type Card, type Progress } from "./storage";
 
 // 設計の前提：検証を通った問題だけを画面に出す
 const problems = allProblems.filter((p) => checkProblem(p).ok);
@@ -13,11 +13,13 @@ type View = { k: "home" } | { k: "solve"; id: string } | { k: "cards" } | { k: "
 
 export function App() {
   const [view, setView] = useState<View>({ k: "home" });
-  const [solved, setSolved] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<Map<string, Progress>>(new Map());
   const [cards, setCards] = useState<Card[]>([]);
+  const [banner, setBanner] = useState<string | null>(null);
+  const cleared = [...progress.values()].filter((v) => v === "clear").length;
 
   const refresh = () => {
-    void solvedIds().then(setSolved);
+    void progressById().then(setProgress);
     void allCards().then(setCards);
   };
   useEffect(refresh, [view.k]);
@@ -27,7 +29,11 @@ export function App() {
     const p = problems[i];
     if (!p) return null;
     const next = problems[i + 1];
-    return <Solve key={p.id} problem={p} onExit={() => setView({ k: "home" })} onNext={next ? () => setView({ k: "solve", id: next.id }) : undefined} />;
+    const exit = (clear: boolean) => {
+      setBanner(clear ? `✓「${p.title}」をクリアしました` : null);
+      setView({ k: "home" });
+    };
+    return <Solve key={p.id} problem={p} onExit={exit} onNext={next ? () => setView({ k: "solve", id: next.id }) : undefined} />;
   }
 
   return (
@@ -40,7 +46,16 @@ export function App() {
         }
       />
       <main className="main">
-        {view.k === "home" && <Home solved={solved} onOpen={(id) => setView({ k: "solve", id })} />}
+        {view.k === "home" && (
+          <Home
+            progress={progress}
+            banner={banner}
+            onOpen={(id) => {
+              setBanner(null);
+              setView({ k: "solve", id });
+            }}
+          />
+        )}
         {view.k === "cards" && <Cards cards={cards} />}
         {view.k === "about" && <About />}
       </main>
@@ -57,13 +72,15 @@ export function App() {
           </button>
         ))}
       </nav>
-      <StatusBar items={[`解いた ${solved.size}/${problems.length}`, `カード ${cards.length}枚`, "オフラインOK"]} />
+      <StatusBar items={[`クリア ${cleared}/${problems.length}`, `カード ${cards.length}枚`, "オフラインOK"]} />
     </div>
   );
 }
 
-function Home({ solved, onOpen }: { solved: Set<string>; onOpen: (id: string) => void }) {
-  const nextOpen = problems.find((p) => !solved.has(p.id)) ?? problems[0];
+const PROGRESS_LABEL: Record<Progress | "none", string> = { clear: "クリア", started: "途中", none: "未着手" };
+
+function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; banner: string | null; onOpen: (id: string) => void }) {
+  const nextOpen = problems.find((p) => progress.get(p.id) !== "clear");
   const stages = [...new Set(problems.map((p) => p.stage))].sort();
   return (
     <div className="home">
@@ -71,10 +88,17 @@ function Home({ solved, onOpen }: { solved: Set<string>; onOpen: (id: string) =>
         <p className="mono-dim"># プログラムを1行ずつ追う練習</p>
         <h1>科目Bのアルゴリズムを、変数の箱を追いながら一緒に解こう</h1>
       </header>
-      {nextOpen && (
+      {banner && (
+        <p className="banner" role="status">
+          {banner}
+        </p>
+      )}
+      {nextOpen ? (
         <button type="button" className="btn btn-primary btn-next" onClick={() => onOpen(nextOpen.id)}>
-          次の問題：{nextOpen.title} <span className="mono">&gt;</span>
+          {progress.get(nextOpen.id) === "started" ? "続きから" : "次の問題"}：{nextOpen.title} <span className="mono">&gt;</span>
         </button>
+      ) : (
+        <p className="banner">全問クリア！ カード帳を見返したり、もう一度解き直したりしてみよう。</p>
       )}
       <ol className="roadmap">
         {stages.map((s) => (
@@ -86,17 +110,23 @@ function Home({ solved, onOpen }: { solved: Set<string>; onOpen: (id: string) =>
             <ul className="plist">
               {problems
                 .filter((p) => p.stage === s)
-                .map((p) => (
-                  <li key={p.id}>
-                    <button type="button" className="prow" onClick={() => onOpen(p.id)}>
-                      <span className={`pmark${solved.has(p.id) ? " pmark-on" : ""}`}>{solved.has(p.id) ? "✓" : ""}</span>
-                      <span className="ptext">
-                        <span className="ptitle">{p.title}</span>
-                        <span className="psrc">{p.source.label}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                .map((p) => {
+                  const st = progress.get(p.id) ?? "none";
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className={`prow prow-${st}`} onClick={() => onOpen(p.id)}>
+                        <span className={`pmark${st === "clear" ? " pmark-on" : ""}`} aria-hidden="true">
+                          {st === "clear" ? "✓" : ""}
+                        </span>
+                        <span className="ptext">
+                          <span className="ptitle">{p.title}</span>
+                          <span className="psrc">{p.source.label}</span>
+                        </span>
+                        <span className={`pstate pstate-${st}`}>{PROGRESS_LABEL[st]}</span>
+                      </button>
+                    </li>
+                  );
+                })}
             </ul>
           </li>
         ))}

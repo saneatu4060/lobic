@@ -24,7 +24,7 @@ type Phase =
 
 type ChoiceState = "untried" | "pass" | "removed";
 
-export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit: () => void; onNext?: () => void }) {
+export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit: (cleared: boolean) => void; onNext?: () => void }) {
   const sessionId = useRef(newId()).current;
   const [phase, setPhase] = useState<Phase>({ k: "purpose" });
   const [combo, setCombo] = useState(0);
@@ -102,11 +102,29 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
     setPhase({ k: "pick" });
   };
 
+  const cleared = phase.k === "card" || phase.k === "done";
+  const exit = () => onExit(cleared);
+
+  // いまどのステップにいるか（上に常に表示する）
+  const steps = p.format === "fill" ? ["目的", "期待値", "選択肢を試す", "決める", "カード"] : ["目的", "1行ずつ追う", "答えを選ぶ", "カード"];
+  const stepIndex =
+    p.format === "fill"
+      ? { purpose: 0, expect: 1, pick: 2, trace: 2, tried: 2, decide: 3, answer: 3, card: 4, done: 4 }[phase.k]
+      : { purpose: 0, expect: 0, pick: 1, trace: 1, tried: 1, decide: 2, answer: 2, card: 3, done: 3 }[phase.k];
+
   const status = [STAGE_LABEL[p.stage] ?? "", combo > 1 ? `${combo}回連続正解` : `Stage ${p.stage}`, `${score.firstTry}/${score.asked} 一発正解`];
 
   return (
     <div className="screen">
-      <TabBar title={`${p.id}.pseudo`} onBack={onExit} right={phase.k === "pick" || phase.k === "trace" || phase.k === "tried" ? ex.label : undefined} />
+      <TabBar title={`${p.id}.pseudo`} onBack={exit} right={phase.k === "pick" || phase.k === "trace" || phase.k === "tried" ? ex.label : undefined} />
+      <ol className="steps" aria-label="ステップ">
+        {steps.map((label, i) => (
+          <li key={label} className={i < stepIndex ? "step-done" : i === stepIndex ? "step-now" : undefined} aria-current={i === stepIndex ? "step" : undefined}>
+            <span className="step-no">{i < stepIndex ? "✓" : i + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
       <main className="main">
         {phase.k === "purpose" && <Purpose p={p} log={log} onDone={() => setPhase(p.format === "fill" ? { k: "expect" } : { k: "trace", run: runChoice(p, ex, p.answer), choiceId: null, exampleIndex: 0 })} />}
         {phase.k === "expect" && <Expect p={p} log={log} onDone={() => setPhase({ k: "pick" })} />}
@@ -120,6 +138,7 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
             run={phase.run}
             fills={fillsOf(phase.choiceId)}
             choiceId={phase.choiceId}
+            exampleLabel={p.examples[phase.exampleIndex]!.label}
             onAnswer={(q, given, attempt) => {
               const tags = classifyMistake(q.expected, given, { before: q.before, loopCounter: q.loopCounter });
               const correct = tags.length === 0;
@@ -140,7 +159,20 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
             onFinish={() => finishTrace(phase.run, phase.choiceId, phase.exampleIndex)}
           />
         )}
-        {phase.k === "tried" && <Tried p={p} {...phase} onNext={afterTried} />}
+        {phase.k === "tried" && (
+          <Tried
+            p={p}
+            {...phase}
+            nextLabel={(() => {
+              const st = { ...cstate };
+              const remaining = choiceIds.filter((id) => st[id] !== "removed");
+              if (remaining.some((id) => st[id] === "untried")) return "次の選択肢を試す";
+              if (remaining.length === 1) return "答えを決める";
+              return "別の例で試す";
+            })()}
+            onNext={afterTried}
+          />
+        )}
         {phase.k === "answer" && <Answer p={p} log={log} onCorrect={() => setPhase({ k: "card" })} />}
         {phase.k === "decide" && (
           <section className="panel">
@@ -170,10 +202,10 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
         )}
         {phase.k === "done" && (
           <section className="panel">
-            <p className="ok-line">✓ 正解 ・ 攻略カードを保存しました</p>
+            <p className="ok-line">✓ クリア ・ 攻略カードを保存しました</p>
             <Say>おつかれさま。似た形が出たら、このカードを思い出そう。</Say>
             <div className="row2">
-              <button type="button" className="btn" onClick={onExit}>
+              <button type="button" className="btn" onClick={exit}>
                 一覧へ
               </button>
               {onNext && (
@@ -357,6 +389,7 @@ function Trace({
   run,
   fills,
   choiceId,
+  exampleLabel,
   onAnswer,
   onHint,
   onFinish,
@@ -365,10 +398,12 @@ function Trace({
   run: ChoiceRun;
   fills?: Record<string, string>;
   choiceId: string | null;
+  exampleLabel: string;
   onAnswer: (q: ReturnType<typeof pickQuestions>[number], given: number | boolean, attempt: number) => MistakeTag[];
   onHint: (q: ReturnType<typeof pickQuestions>[number], hintId: string) => void;
   onFinish: () => void;
 }) {
+  const finishLabel = choiceId ? "結果を見る（期待値とくらべる）" : "答えを選ぶへ";
   const trace = run.trace;
   const questions = useMemo(() => pickQuestions(p, trace), [p, trace]);
   const [cursor, setCursor] = useState(0);
@@ -380,6 +415,11 @@ function Trace({
   const [flash, setFlash] = useState<string | null>(null);
   const q = questions[qIdx];
   const atQ = q !== undefined && q.stepIndex === cursor;
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // 質問が出たら、答える場所（数字キー）が見えるようにする
+    if (atQ) panelRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [atQ, qIdx]);
   const step = trace[cursor]!;
   const last = cursor >= trace.length - 1;
 
@@ -423,14 +463,18 @@ function Trace({
 
   return (
     <>
-      {choiceId && (
-        <p className="checking">
-          空欄に <b>{choiceId}</b> を入れて回しています
-        </p>
-      )}
+      <p className="checking">
+        例 <b className="ex">{exampleLabel}</b>
+        {choiceId && (
+          <>
+            {" "}
+            ・ 空欄に <b>{choiceId}</b> を入れて回しています
+          </>
+        )}
+      </p>
       <CodeView code={p.code} current={step.line} fills={fills} />
       <MemoryView vars={vars} hidden={atQ ? q.target : undefined} changed={atQ ? [] : changed} />
-      <section className="panel">
+      <section className="panel" ref={panelRef}>
         {flash && <p className="ok-line">{flash}</p>}
         {step.note && !atQ && <p className="note">{step.note}</p>}
         {atQ ? (
@@ -479,7 +523,13 @@ function Trace({
           </>
         ) : (
           <>
-            <Say>{last ? "最後まで追えたね。結果を見てみよう。" : `${step.line}行目を実行したよ。変数の箱の色が変わったところを確認しよう。`}</Say>
+            <Say>
+              {last
+                ? choiceId
+                  ? `最後まで追えたね。${choiceId} を入れたときの結果が、期待値と同じかくらべよう。`
+                  : "最後まで追えたね。この結果をもとに、問題の答えを選ぼう。"
+                : `${step.line}行目を実行したよ。変数の箱の色が変わったところを確認しよう。`}
+            </Say>
             <div className="row2">
               {!last && q && q.stepIndex > cursor + 1 && (
                 <button type="button" className="btn" onClick={skipToNextQ}>
@@ -487,7 +537,7 @@ function Trace({
                 </button>
               )}
               <button type="button" className="btn btn-primary" onClick={advance}>
-                {last ? "結果を見る" : "次の行へ"}
+                {last ? finishLabel : "次の行へ"}
               </button>
             </div>
           </>
@@ -497,7 +547,7 @@ function Trace({
   );
 }
 
-function Tried({ p, run, choiceId, exampleIndex, matched, onNext }: { p: Problem; run: ChoiceRun; choiceId: string; exampleIndex: number; matched: boolean; onNext: () => void }) {
+function Tried({ p, run, choiceId, exampleIndex, matched, nextLabel, onNext }: { p: Problem; run: ChoiceRun; choiceId: string; exampleIndex: number; matched: boolean; nextLabel: string; onNext: () => void }) {
   const ex = p.examples[exampleIndex]!;
   return (
     <>
@@ -522,9 +572,9 @@ function Tried({ p, run, choiceId, exampleIndex, matched, onNext }: { p: Problem
             </tr>
           </tbody>
         </table>
-        <Say>{matched ? "この例では合ったね。ほかの選択肢も試してみよう。" : `期待どおりにならないから、${choiceId} は消せるね。`}</Say>
+        <Say>{matched ? `この例では合ったね。${choiceId} は候補として残しておこう。` : `期待どおりにならないから、${choiceId} は消せるね。`}</Say>
         <button type="button" className="btn btn-primary" onClick={onNext}>
-          次へ
+          {nextLabel}
         </button>
       </section>
     </>
@@ -532,16 +582,21 @@ function Tried({ p, run, choiceId, exampleIndex, matched, onNext }: { p: Problem
 }
 
 function Answer({ p, log, onCorrect }: { p: Problem; log: (e: NewEvent) => void; onCorrect: () => void }) {
-  const [miss, setMiss] = useState(false);
+  const [miss, setMiss] = useState<string | null>(null);
   const run = runChoice(p, p.examples[0]!, p.answer);
+  const output = run.returnValue;
   return (
     <>
-      <CodeView code={p.code} />
       <MemoryView vars={varsUntil(run.trace, run.trace.length - 1)} />
       <section className="panel">
-        <Say>追い終わったね。問題文の空欄に入るのはどれ？</Say>
-        <p className="desc-inline">{p.description[p.description.length - 1]}</p>
-        {miss && <p className="warn">違うみたい。変数の箱の最後の値を見直してみよう。</p>}
+        <div className="result-box">
+          <span className="result-label">{typeof output === "string" ? "出力された内容" : "最後に返した値（戻り値）"}</span>
+          <span className="result-value">{fmt(output)}</span>
+        </div>
+        <Say>追い終わったね。この結果をもとに、問題文の【a】に入るものを選ぼう。</Say>
+        <p className="question-text">{p.description[p.description.length - 1]}</p>
+        <h1 className="q">【a】に入るのはどれ？</h1>
+        {miss && <p className="warn">{miss}</p>}
         <div className="options">
           {Object.entries(p.choices).map(([id, cells]) => (
             <button
@@ -552,7 +607,7 @@ function Answer({ p, log, onCorrect }: { p: Problem; log: (e: NewEvent) => void;
                 const correct = id === p.answer;
                 log({ type: "final_answer", choiceId: id, correct });
                 if (correct) onCorrect();
-                else setMiss(true);
+                else setMiss(`${id} ではないみたい。上の「${typeof output === "string" ? "出力された内容" : "戻り値"}」と、問題文で問われていることを見くらべよう。`);
               }}
             >
               <span className="opt-key">{id}</span>
