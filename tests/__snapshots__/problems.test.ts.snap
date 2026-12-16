@@ -1,0 +1,1046 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`r05-q1 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "maxNum": 6,
+      "pnList": [],
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "i": 2,
+      "pnList": [],
+      "【a】": 6,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "divideFlag": true,
+      "i": 2,
+    },
+  },
+  {
+    "line": 14,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "divideFlag": true,
+      "i": 2,
+    },
+  },
+  {
+    "line": 15,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "i": 2,
+      "pnList": [
+        2,
+      ],
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "i": 3,
+      "pnList": [
+        2,
+      ],
+      "【a】": 6,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "divideFlag": true,
+      "i": 3,
+    },
+  },
+  {
+    "line": 14,
+    "note": undefined,
+    "step": 8,
+    "vars": {
+      "divideFlag": true,
+      "i": 3,
+    },
+  },
+  {
+    "line": 15,
+    "note": undefined,
+    "step": 9,
+    "vars": {
+      "i": 3,
+      "pnList": [
+        2,
+        3,
+      ],
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 10,
+    "vars": {
+      "i": 4,
+      "pnList": [
+        2,
+        3,
+      ],
+      "【a】": 6,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 11,
+    "vars": {
+      "divideFlag": true,
+      "i": 4,
+    },
+  },
+  {
+    "line": 8,
+    "note": undefined,
+    "step": 12,
+    "vars": {
+      "i": 4,
+      "iの正の平方根の整数部分": 2,
+      "j": 2,
+    },
+  },
+  {
+    "line": 9,
+    "note": undefined,
+    "step": 13,
+    "vars": {
+      "i": 4,
+      "j": 2,
+      "【b】": true,
+    },
+  },
+  {
+    "line": 10,
+    "note": undefined,
+    "step": 14,
+    "vars": {
+      "divideFlag": false,
+      "i": 4,
+      "j": 2,
+    },
+  },
+  {
+    "line": 11,
+    "note": "αの繰返しを抜ける",
+    "step": 15,
+    "vars": {
+      "i": 4,
+      "j": 2,
+    },
+  },
+  {
+    "line": 14,
+    "note": undefined,
+    "step": 16,
+    "vars": {
+      "divideFlag": false,
+      "i": 4,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 17,
+    "vars": {
+      "i": 5,
+      "pnList": [
+        2,
+        3,
+      ],
+      "【a】": 6,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 18,
+    "vars": {
+      "divideFlag": true,
+      "i": 5,
+    },
+  },
+  {
+    "line": 8,
+    "note": undefined,
+    "step": 19,
+    "vars": {
+      "i": 5,
+      "iの正の平方根の整数部分": 2,
+      "j": 2,
+    },
+  },
+  {
+    "line": 9,
+    "note": undefined,
+    "step": 20,
+    "vars": {
+      "i": 5,
+      "j": 2,
+      "【b】": false,
+    },
+  },
+  {
+    "line": 14,
+    "note": undefined,
+    "step": 21,
+    "vars": {
+      "divideFlag": true,
+      "i": 5,
+    },
+  },
+  {
+    "line": 15,
+    "note": undefined,
+    "step": 22,
+    "vars": {
+      "i": 5,
+      "pnList": [
+        2,
+        3,
+        5,
+      ],
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 23,
+    "vars": {
+      "i": 6,
+      "pnList": [
+        2,
+        3,
+        5,
+      ],
+      "【a】": 6,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 24,
+    "vars": {
+      "divideFlag": true,
+      "i": 6,
+    },
+  },
+  {
+    "line": 8,
+    "note": undefined,
+    "step": 25,
+    "vars": {
+      "i": 6,
+      "iの正の平方根の整数部分": 2,
+      "j": 2,
+    },
+  },
+  {
+    "line": 9,
+    "note": undefined,
+    "step": 26,
+    "vars": {
+      "i": 6,
+      "j": 2,
+      "【b】": true,
+    },
+  },
+  {
+    "line": 10,
+    "note": undefined,
+    "step": 27,
+    "vars": {
+      "divideFlag": false,
+      "i": 6,
+      "j": 2,
+    },
+  },
+  {
+    "line": 11,
+    "note": "αの繰返しを抜ける",
+    "step": 28,
+    "vars": {
+      "i": 6,
+      "j": 2,
+    },
+  },
+  {
+    "line": 14,
+    "note": undefined,
+    "step": 29,
+    "vars": {
+      "divideFlag": false,
+      "i": 6,
+    },
+  },
+  {
+    "line": 18,
+    "note": undefined,
+    "step": 30,
+    "vars": {
+      "return": [
+        2,
+        3,
+        5,
+      ],
+    },
+  },
+]
+`;
+
+exports[`r06-q1 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 1,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "x": 2,
+      "y": 1,
+      "z": 3,
+    },
+  },
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "x": 2,
+      "y": 1,
+      "z": 3,
+      "【a】": false,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "x": 2,
+      "y": 1,
+      "y ＞ z": false,
+      "z": 3,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "return": 3,
+    },
+  },
+]
+`;
+
+exports[`r06-q2 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "result": 0,
+    },
+  },
+  {
+    "line": 3,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "length": 3,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "i": 1,
+      "length": 3,
+      "result": 0,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "i": 1,
+      "result": 1,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "i": 2,
+      "length": 3,
+      "result": 1,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "i": 2,
+      "result": 3,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "i": 3,
+      "length": 3,
+      "result": 3,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 8,
+    "vars": {
+      "i": 3,
+      "result": 6,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 9,
+    "vars": {
+      "return": 6,
+    },
+  },
+]
+`;
+
+exports[`r06-q3 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "adjMatrix": [
+        [
+          0,
+          0,
+          0,
+        ],
+        [
+          0,
+          0,
+          0,
+        ],
+        [
+          0,
+          0,
+          0,
+        ],
+      ],
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "i": 1,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "i": 1,
+      "u": 1,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "i": 1,
+      "u": 1,
+      "v": 2,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "adjMatrix": [
+        [
+          0,
+          1,
+          0,
+        ],
+        [
+          1,
+          0,
+          0,
+        ],
+        [
+          0,
+          0,
+          0,
+        ],
+      ],
+      "u": 1,
+      "v": 2,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "i": 2,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "i": 2,
+      "u": 2,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 8,
+    "vars": {
+      "i": 2,
+      "u": 2,
+      "v": 3,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 9,
+    "vars": {
+      "adjMatrix": [
+        [
+          0,
+          1,
+          0,
+        ],
+        [
+          1,
+          0,
+          1,
+        ],
+        [
+          0,
+          1,
+          0,
+        ],
+      ],
+      "u": 2,
+      "v": 3,
+    },
+  },
+  {
+    "line": 9,
+    "note": undefined,
+    "step": 10,
+    "vars": {
+      "return": [
+        [
+          0,
+          1,
+          0,
+        ],
+        [
+          1,
+          0,
+          1,
+        ],
+        [
+          0,
+          1,
+          0,
+        ],
+      ],
+    },
+  },
+]
+`;
+
+exports[`smp-q1 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 1,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "x": 1,
+    },
+  },
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "x": 1,
+      "y": 2,
+    },
+  },
+  {
+    "line": 3,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "x": 1,
+      "y": 2,
+      "z": 3,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "x": 2,
+      "y": 2,
+      "z": 3,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "x": 2,
+      "y": 3,
+      "z": 3,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "x": 2,
+      "y": 3,
+      "z": 2,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "出力": "3,2",
+    },
+  },
+]
+`;
+
+exports[`smp-q2 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "num": 15,
+      "result": null,
+    },
+  },
+  {
+    "line": 3,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "3と5 で割り切れる": true,
+      "num": 15,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "result": "3 と 5 で割り切れる",
+    },
+  },
+  {
+    "line": 12,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "return": "3 と 5 で割り切れる",
+    },
+  },
+]
+`;
+
+exports[`smp-q3 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "in": [
+        3,
+        2,
+        1,
+        6,
+        5,
+        4,
+      ],
+      "out": [],
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "out": [
+        3,
+      ],
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "i": 2,
+      "out": [
+        3,
+      ],
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "i": 2,
+      "tail": 3,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "i": 2,
+      "in[i]": 2,
+      "out": [
+        3,
+        5,
+      ],
+      "tail": 3,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "i": 3,
+      "out": [
+        3,
+        5,
+      ],
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "i": 3,
+      "tail": 5,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 8,
+    "vars": {
+      "i": 3,
+      "in[i]": 1,
+      "out": [
+        3,
+        5,
+        6,
+      ],
+      "tail": 5,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 9,
+    "vars": {
+      "i": 4,
+      "out": [
+        3,
+        5,
+        6,
+      ],
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 10,
+    "vars": {
+      "i": 4,
+      "tail": 6,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 11,
+    "vars": {
+      "i": 4,
+      "in[i]": 6,
+      "out": [
+        3,
+        5,
+        6,
+        12,
+      ],
+      "tail": 6,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 12,
+    "vars": {
+      "i": 5,
+      "out": [
+        3,
+        5,
+        6,
+        12,
+      ],
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 13,
+    "vars": {
+      "i": 5,
+      "tail": 12,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 14,
+    "vars": {
+      "i": 5,
+      "in[i]": 5,
+      "out": [
+        3,
+        5,
+        6,
+        12,
+        17,
+      ],
+      "tail": 12,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 15,
+    "vars": {
+      "i": 6,
+      "out": [
+        3,
+        5,
+        6,
+        12,
+        17,
+      ],
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 16,
+    "vars": {
+      "i": 6,
+      "tail": 17,
+    },
+  },
+  {
+    "line": 7,
+    "note": undefined,
+    "step": 17,
+    "vars": {
+      "i": 6,
+      "in[i]": 4,
+      "out": [
+        3,
+        5,
+        6,
+        12,
+        17,
+        21,
+      ],
+      "tail": 17,
+    },
+  },
+  {
+    "line": 9,
+    "note": undefined,
+    "step": 18,
+    "vars": {
+      "return": [
+        3,
+        5,
+        6,
+        12,
+        17,
+        21,
+      ],
+    },
+  },
+]
+`;
+
+exports[`smp-q4 > メインの例のトレース（正解）は変わっていない 1`] = `
+[
+  {
+    "line": 2,
+    "note": undefined,
+    "step": 1,
+    "vars": {
+      "x": 12,
+    },
+  },
+  {
+    "line": 3,
+    "note": undefined,
+    "step": 2,
+    "vars": {
+      "x": 12,
+      "y": 8,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 3,
+    "vars": {
+      "x": 12,
+      "x ≠ y": true,
+      "y": 8,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 4,
+    "vars": {
+      "x": 12,
+      "y": 8,
+      "【b】": true,
+    },
+  },
+  {
+    "line": 6,
+    "note": undefined,
+    "step": 5,
+    "vars": {
+      "x": 4,
+      "y": 8,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 6,
+    "vars": {
+      "x": 4,
+      "x ≠ y": true,
+      "y": 8,
+    },
+  },
+  {
+    "line": 5,
+    "note": undefined,
+    "step": 7,
+    "vars": {
+      "x": 4,
+      "y": 8,
+      "【b】": false,
+    },
+  },
+  {
+    "line": 8,
+    "note": undefined,
+    "step": 8,
+    "vars": {
+      "x": 4,
+      "y": 4,
+    },
+  },
+  {
+    "line": 4,
+    "note": undefined,
+    "step": 9,
+    "vars": {
+      "x": 4,
+      "x ≠ y": false,
+      "y": 4,
+    },
+  },
+  {
+    "line": 11,
+    "note": undefined,
+    "step": 10,
+    "vars": {
+      "return": 4,
+    },
+  },
+]
+`;
