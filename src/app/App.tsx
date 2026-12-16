@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { exportLog } from "../core/log";
 import { checkProblem } from "../core/verify";
 import { problems as allProblems } from "../problems";
-import { STAGE_LABEL, StatusBar, TabBar } from "./parts";
+import { Header, STAGE_LABEL } from "./parts";
 import { Solve } from "./Solve";
 import { allCards, idbLogStore, progressById, type Card, type Progress } from "./storage";
 
@@ -38,12 +38,13 @@ export function App() {
 
   return (
     <div className="screen">
-      <TabBar
+      <Header
         title={
           <>
             Lo<b className="accent">B</b>ic
           </>
         }
+        right={`クリア ${cleared}/${problems.length}`}
       />
       <main className="main">
         {view.k === "home" && (
@@ -72,7 +73,6 @@ export function App() {
           </button>
         ))}
       </nav>
-      <StatusBar items={[`クリア ${cleared}/${problems.length}`, `カード ${cards.length}枚`, "オフラインOK"]} />
     </div>
   );
 }
@@ -85,7 +85,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
   return (
     <div className="home">
       <header className="home-head">
-        <p className="mono-dim"># プログラムを1行ずつ追う練習</p>
+        <p className="lead">プログラムを1行ずつ追う練習</p>
         <h1>科目Bのアルゴリズムを、変数の箱を追いながら一緒に解こう</h1>
       </header>
       {banner && (
@@ -95,7 +95,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
       )}
       {nextOpen ? (
         <button type="button" className="btn btn-primary btn-next" onClick={() => onOpen(nextOpen.id)}>
-          {progress.get(nextOpen.id) === "started" ? "続きから" : "次の問題"}：{nextOpen.title} <span className="mono">&gt;</span>
+          {progress.get(nextOpen.id) === "started" ? "続きから" : "次の問題"}：{nextOpen.title} <span aria-hidden="true">→</span>
         </button>
       ) : (
         <p className="banner">全問クリア！ カード帳を見返したり、もう一度解き直したりしてみよう。</p>
@@ -104,7 +104,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
         {stages.map((s) => (
           <li key={s} className="stage">
             <div className="stage-head">
-              <span className="mono-dim">STAGE {s}</span>
+              <span className="stage-no">ステップ {s + 1}</span>
               <span className="stage-name">{STAGE_LABEL[s]}</span>
             </div>
             <ul className="plist">
@@ -142,20 +142,20 @@ function Cards({ cards }: { cards: Card[] }) {
       {cards.map((c) => (
         <li key={c.id} className="card">
           <div className="card-head">
-            <span className="mono-dim">cards/{c.problemId}.md</span>
-            <span className="mono-dim">{c.at.slice(0, 10)}</span>
+            <span className="dim">{c.problemId}</span>
+            <span className="dim">{c.at.slice(0, 10)}</span>
           </div>
           <p className="card-title">{c.problemTitle}</p>
           <dl>
-            <dt>## 場面</dt>
+            <dt>場面</dt>
             <dd>{c.scene}</dd>
-            <dt>## やったこと</dt>
+            <dt>やったこと</dt>
             <dd>{c.action}</dd>
-            <dt>## 結果</dt>
+            <dt>結果</dt>
             <dd>{c.result}</dd>
             {c.memo && (
               <>
-                <dt>## 一言</dt>
+                <dt>一言</dt>
                 <dd>{c.memo}</dd>
               </>
             )}

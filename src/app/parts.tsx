@@ -16,33 +16,21 @@ export function fmt(v: Value | undefined): string {
   return String(v);
 }
 
-/** 上のタブ（エディタ風） */
-export function TabBar({ title, onBack, right }: { title: ReactNode; onBack?: () => void; right?: ReactNode }) {
+/** 画面上部の見出し。左に戻るボタン、右に小さな補足。 */
+export function Header({ title, onBack, backLabel = "戻る", right }: { title: ReactNode; onBack?: () => void; backLabel?: string; right?: ReactNode }) {
   return (
-    <div className="tabbar">
+    <header className="header">
       {onBack && (
-        <button type="button" className="tab-back" aria-label="一覧に戻る" onClick={onBack}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <button type="button" className="header-back" onClick={onBack}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 5l-7 7 7 7" />
           </svg>
+          {backLabel}
         </button>
       )}
-      <span className="tab tab-active">{title}</span>
-      {right && <span className="tab-right">{right}</span>}
-    </div>
-  );
-}
-
-/** 下のステータスバー */
-export function StatusBar({ items }: { items: ReactNode[] }) {
-  return (
-    <footer className="statusbar">
-      {items.map((it, i) => (
-        <span key={i} className={i === items.length - 1 && items.length > 2 ? "push-right" : undefined}>
-          {it}
-        </span>
-      ))}
-    </footer>
+      <span className="header-title">{title}</span>
+      {right && <span className="header-right">{right}</span>}
+    </header>
   );
 }
 
@@ -87,7 +75,7 @@ export function MemoryView({ vars, hidden, changed }: { vars: Vars; hidden?: str
   if (entries.length === 0) return null;
   return (
     <section className="memory" aria-label="変数の箱">
-      <span className="memory-label">変数の箱</span>
+      <h2 className="block-title">変数の箱</h2>
       <div className="memory-grid">
         {entries.map(([k, v]) => {
           const isHidden = hidden === k;
@@ -179,7 +167,8 @@ export function Keypad({ value, onChange, onEnter, onHint, enterLabel = "決定"
 export function Say({ children }: { children: ReactNode }) {
   return (
     <p className="say">
-      <span className="say-who">先輩&gt;</span> {children}
+      <span className="say-who">先輩</span>
+      <span className="say-text">{children}</span>
     </p>
   );
 }

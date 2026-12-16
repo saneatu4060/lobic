@@ -51,3 +51,23 @@ describe("momentsFor", () => {
     expect(momentsFor(smpq1, { mistakes: [], removed: [], usedExamples: [0] })[0]!.id).toBe("clean");
   });
 });
+
+import { compareTraces, stepSummary } from "../src/core/session";
+
+describe("compareTraces", () => {
+  it("最大値の問題：ア と イ は2行目の条件で分かれる", () => {
+    const ex = r06q1.examples[0]!;
+    const a = runChoice(r06q1, ex, "ア").trace;
+    const b = runChoice(r06q1, ex, "イ").trace;
+    const { diffIndex, rows } = compareTraces(a, b);
+    expect(diffIndex).not.toBeNull();
+    expect(rows[diffIndex!]!.a!.line).toBe(2);
+    expect(stepSummary(rows[diffIndex!]!.a!.vars)).toContain("【a】 = true");
+    expect(stepSummary(rows[diffIndex!]!.b!.vars)).toContain("【a】 = false");
+  });
+  it("同じ選択肢どうしなら分かれない", () => {
+    const ex = r06q1.examples[0]!;
+    const a = runChoice(r06q1, ex, "イ").trace;
+    expect(compareTraces(a, a).diffIndex).toBeNull();
+  });
+});

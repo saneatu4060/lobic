@@ -1,0 +1,1341 @@
+diff --git a/index.html b/index.html
+index 422fce9..800aacc 100644
+--- a/index.html
++++ b/index.html
+@@ -3,14 +3,14 @@
+   <head>
+     <meta charset="utf-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+-    <meta name="theme-color" content="#0D1016" />
++    <meta name="theme-color" content="#FFFFFF" />
+     <meta name="description" content="基本情報技術者試験 科目B のアルゴリズムを、1行ずつ追いながら一緒に解く練習アプリ" />
+     <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+     <link
+-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&family=M+PLUS+1+Code:wght@400;500&display=swap"
++      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&family=M+PLUS+1+Code:wght@400;700&display=swap"
+       rel="stylesheet"
+     />
+     <title>LoBic プログラムを1行ずつ追う練習</title>
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index f6fbdf9..4e484ac 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
+ import { exportLog } from "../core/log";
+ import { checkProblem } from "../core/verify";
+ import { problems as allProblems } from "../problems";
+-import { STAGE_LABEL, StatusBar, TabBar } from "./parts";
++import { Header, STAGE_LABEL } from "./parts";
+ import { Solve } from "./Solve";
+ import { allCards, idbLogStore, progressById, type Card, type Progress } from "./storage";
+ 
+@@ -38,12 +38,13 @@ export function App() {
+ 
+   return (
+     <div className="screen">
+-      <TabBar
++      <Header
+         title={
+           <>
+             Lo<b className="accent">B</b>ic
+           </>
+         }
++        right={`クリア ${cleared}/${problems.length}`}
+       />
+       <main className="main">
+         {view.k === "home" && (
+@@ -72,7 +73,6 @@ export function App() {
+           </button>
+         ))}
+       </nav>
+-      <StatusBar items={[`クリア ${cleared}/${problems.length}`, `カード ${cards.length}枚`, "オフラインOK"]} />
+     </div>
+   );
+ }
+@@ -85,7 +85,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
+   return (
+     <div className="home">
+       <header className="home-head">
+-        <p className="mono-dim"># プログラムを1行ずつ追う練習</p>
++        <p className="lead">プログラムを1行ずつ追う練習</p>
+         <h1>科目Bのアルゴリズムを、変数の箱を追いながら一緒に解こう</h1>
+       </header>
+       {banner && (
+@@ -95,7 +95,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
+       )}
+       {nextOpen ? (
+         <button type="button" className="btn btn-primary btn-next" onClick={() => onOpen(nextOpen.id)}>
+-          {progress.get(nextOpen.id) === "started" ? "続きから" : "次の問題"}：{nextOpen.title} <span className="mono">&gt;</span>
++          {progress.get(nextOpen.id) === "started" ? "続きから" : "次の問題"}：{nextOpen.title} <span aria-hidden="true">→</span>
+         </button>
+       ) : (
+         <p className="banner">全問クリア！ カード帳を見返したり、もう一度解き直したりしてみよう。</p>
+@@ -104,7 +104,7 @@ function Home({ progress, banner, onOpen }: { progress: Map<string, Progress>; b
+         {stages.map((s) => (
+           <li key={s} className="stage">
+             <div className="stage-head">
+-              <span className="mono-dim">STAGE {s}</span>
++              <span className="stage-no">ステップ {s + 1}</span>
+               <span className="stage-name">{STAGE_LABEL[s]}</span>
+             </div>
+             <ul className="plist">
+@@ -142,20 +142,20 @@ function Cards({ cards }: { cards: Card[] }) {
+       {cards.map((c) => (
+         <li key={c.id} className="card">
+           <div className="card-head">
+-            <span className="mono-dim">cards/{c.problemId}.md</span>
+-            <span className="mono-dim">{c.at.slice(0, 10)}</span>
++            <span className="dim">{c.problemId}</span>
++            <span className="dim">{c.at.slice(0, 10)}</span>
+           </div>
+           <p className="card-title">{c.problemTitle}</p>
+           <dl>
+-            <dt>## 場面</dt>
++            <dt>場面</dt>
+             <dd>{c.scene}</dd>
+-            <dt>## やったこと</dt>
++            <dt>やったこと</dt>
+             <dd>{c.action}</dd>
+-            <dt>## 結果</dt>
++            <dt>結果</dt>
+             <dd>{c.result}</dd>
+             {c.memo && (
+               <>
+-                <dt>## 一言</dt>
++                <dt>一言</dt>
+                 <dd>{c.memo}</dd>
+               </>
+             )}
+diff --git a/src/app/Solve.tsx b/src/app/Solve.tsx
+index 82d5ac6..0d11f5c 100644
+--- a/src/app/Solve.tsx
++++ b/src/app/Solve.tsx
+@@ -1,11 +1,11 @@
+ import { useEffect, useMemo, useRef, useState } from "react";
+ import { LOG_VERSION, type LogEvent } from "../core/log";
+ import { classifyMistake, type MistakeTag } from "../core/mistakes";
+-import { hintFor, momentsFor, pickQuestions, questionText, splittingExample, varsUntil, type SessionFacts } from "../core/session";
++import { compareTraces, hintFor, stepChange, momentsFor, pickQuestions, questionText, splittingExample, varsUntil, type SessionFacts } from "../core/session";
+ import { sameValue } from "../core/tracer";
+ import type { Problem, Vars } from "../core/types";
+ import { answerOf, runChoice, verifyAll, type ChoiceRun } from "../core/verify";
+-import { CodeView, Keypad, MemoryView, Say, STAGE_LABEL, StatusBar, TabBar, fmt } from "./parts";
++import { CodeView, Header, Keypad, MemoryView, Say, fmt } from "./parts";
+ import { idbLogStore, newId, saveCard } from "./storage";
+ 
+ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+@@ -17,6 +17,7 @@ type Phase =
+   | { k: "pick" }
+   | { k: "trace"; run: ChoiceRun; choiceId: string | null; exampleIndex: number }
+   | { k: "tried"; run: ChoiceRun; choiceId: string; exampleIndex: number; matched: boolean }
++  | { k: "compare"; a: string; b: string; back: "pick" | "tried" }
+   | { k: "answer" }
+   | { k: "decide"; choiceId: string }
+   | { k: "card" }
+@@ -24,16 +25,23 @@ type Phase =
+ 
+ type ChoiceState = "untried" | "pass" | "removed";
+ 
++/** 試した選択肢の記録（振り返りに使う）。例ごとに残す。 */
++type Tried = { choiceId: string; exampleIndex: number; run: ChoiceRun; matched: boolean; order: number };
++const triedKey = (choiceId: string, exampleIndex: number) => `${exampleIndex}:${choiceId}`;
++
+ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit: (cleared: boolean) => void; onNext?: () => void }) {
+   const sessionId = useRef(newId()).current;
+   const [phase, setPhase] = useState<Phase>({ k: "purpose" });
++  const [lastTried, setLastTried] = useState<Extract<Phase, { k: "tried" }> | null>(null);
+   const [combo, setCombo] = useState(0);
+   const [score, setScore] = useState({ asked: 0, firstTry: 0, hints: 0 });
+   const [facts, setFacts] = useState<SessionFacts>({ mistakes: [], removed: [], usedExamples: [0] });
+   const [cstate, setCstate] = useState<Record<string, ChoiceState>>(() => Object.fromEntries(Object.keys(p.choices).map((id) => [id, "untried"])));
++  const [tried, setTried] = useState<Record<string, Tried>>({});
+   const [exIdx, setExIdx] = useState(0);
+   const [notice, setNotice] = useState<string | null>(null);
+   const started = useRef(Date.now());
++  const topRef = useRef<HTMLDivElement>(null);
+ 
+   const log = (e: NewEvent) => {
+     void idbLogStore.append({ v: LOG_VERSION, at: new Date().toISOString(), sessionId, problemId: p.id, stage: p.stage, ...e } as LogEvent);
+@@ -42,12 +50,22 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+     log({ type: "session_start" });
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
++  // 画面が切り替わったら、いちばん上から見せる
++  useEffect(() => {
++    if (phase.k !== "trace") topRef.current?.scrollIntoView({ block: "start" });
++  }, [phase.k]);
+ 
+   const ex = p.examples[exIdx]!;
+   const choiceIds = Object.keys(p.choices);
+   const fillsOf = (choiceId: string | null) =>
+     choiceId ? Object.fromEntries(p.blanks.map((b, i) => [b, (p.choices[choiceId]?.[i] ?? "").replaceAll("\n", " ／ ")])) : undefined;
+ 
++  /** いまの例で、最後に試した（choiceId 以外の）選択肢 */
++  const previousTried = (exampleIndex: number, except: string | null): Tried | undefined =>
++    Object.values(tried)
++      .filter((t) => t.exampleIndex === exampleIndex && t.choiceId !== except)
++      .sort((a, b) => b.order - a.order)[0];
++
+   const startTrace = (choiceId: string | null, guided: boolean) => {
+     const run = runChoice(p, ex, choiceId ?? p.answer);
+     if (!guided || run.error) {
+@@ -64,11 +82,14 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+     }
+     const matched = !run.error && sameValue(answerOf(p, run), p.examples[exampleIndex]!.expected);
+     setCstate((s) => ({ ...s, [choiceId]: matched ? "pass" : "removed" }));
++    setTried((t) => ({ ...t, [triedKey(choiceId, exampleIndex)]: { choiceId, exampleIndex, run, matched, order: Object.keys(t).length } }));
+     if (!matched) {
+       setFacts((f) => ({ ...f, removed: [...f.removed, { choiceId, exampleIndex }] }));
+       log({ type: "choice_removed", choiceId, exampleIndex, diffLine: null });
+     }
+-    setPhase({ k: "tried", run, choiceId, exampleIndex, matched });
++    const next = { k: "tried" as const, run, choiceId, exampleIndex, matched };
++    setLastTried(next);
++    setPhase(next);
+   };
+ 
+   const afterTried = () => {
+@@ -109,14 +130,17 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+   const steps = p.format === "fill" ? ["目的", "期待値", "選択肢を試す", "決める", "カード"] : ["目的", "1行ずつ追う", "答えを選ぶ", "カード"];
+   const stepIndex =
+     p.format === "fill"
+-      ? { purpose: 0, expect: 1, pick: 2, trace: 2, tried: 2, decide: 3, answer: 3, card: 4, done: 4 }[phase.k]
+-      : { purpose: 0, expect: 0, pick: 1, trace: 1, tried: 1, decide: 2, answer: 2, card: 3, done: 3 }[phase.k];
++      ? { purpose: 0, expect: 1, pick: 2, trace: 2, tried: 2, compare: 2, decide: 3, answer: 3, card: 4, done: 4 }[phase.k]
++      : { purpose: 0, expect: 0, pick: 1, trace: 1, tried: 1, compare: 1, decide: 2, answer: 2, card: 3, done: 3 }[phase.k];
+ 
+-  const status = [STAGE_LABEL[p.stage] ?? "", combo > 1 ? `${combo}回連続正解` : `Stage ${p.stage}`, `${score.firstTry}/${score.asked} 一発正解`];
++  const triedHere = Object.values(tried)
++    .filter((t) => t.exampleIndex === exIdx)
++    .sort((a, b) => a.order - b.order);
+ 
+   return (
+     <div className="screen">
+-      <TabBar title={`${p.id}.pseudo`} onBack={exit} right={phase.k === "pick" || phase.k === "trace" || phase.k === "tried" ? ex.label : undefined} />
++      <Header title={p.title} onBack={exit} backLabel="一覧" />
++      <div ref={topRef} />
+       <ol className="steps" aria-label="ステップ">
+         {steps.map((label, i) => (
+           <li key={label} className={i < stepIndex ? "step-done" : i === stepIndex ? "step-now" : undefined} aria-current={i === stepIndex ? "step" : undefined}>
+@@ -129,7 +153,16 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+         {phase.k === "purpose" && <Purpose p={p} log={log} onDone={() => setPhase(p.format === "fill" ? { k: "expect" } : { k: "trace", run: runChoice(p, ex, p.answer), choiceId: null, exampleIndex: 0 })} />}
+         {phase.k === "expect" && <Expect p={p} log={log} onDone={() => setPhase({ k: "pick" })} />}
+         {phase.k === "pick" && (
+-          <Pick p={p} exIdx={exIdx} cstate={cstate} notice={notice} triedAny={facts.removed.length > 0 || Object.values(cstate).some((s) => s !== "untried")} onTry={startTrace} onDecide={decideFinal} />
++          <Pick
++            p={p}
++            exIdx={exIdx}
++            cstate={cstate}
++            tried={tried}
++            notice={notice}
++            onTry={startTrace}
++            onDecide={decideFinal}
++            onCompare={(a, b) => setPhase({ k: "compare", a, b, back: "pick" })}
++          />
+         )}
+         {phase.k === "trace" && (
+           <Trace
+@@ -139,6 +172,8 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+             fills={fillsOf(phase.choiceId)}
+             choiceId={phase.choiceId}
+             exampleLabel={p.examples[phase.exampleIndex]!.label}
++            compareWith={phase.choiceId ? previousTried(phase.exampleIndex, phase.choiceId) : undefined}
++            combo={combo}
+             onAnswer={(q, given, attempt) => {
+               const tags = classifyMistake(q.expected, given, { before: q.before, loopCounter: q.loopCounter });
+               const correct = tags.length === 0;
+@@ -160,27 +195,39 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+           />
+         )}
+         {phase.k === "tried" && (
+-          <Tried
++          <TriedView
+             p={p}
+             {...phase}
++            history={triedHere}
++            previous={previousTried(phase.exampleIndex, phase.choiceId)}
+             nextLabel={(() => {
+-              const st = { ...cstate };
+-              const remaining = choiceIds.filter((id) => st[id] !== "removed");
+-              if (remaining.some((id) => st[id] === "untried")) return "次の選択肢を試す";
++              const remaining = choiceIds.filter((id) => cstate[id] !== "removed");
++              if (remaining.some((id) => cstate[id] === "untried")) return "次の選択肢を試す";
+               if (remaining.length === 1) return "答えを決める";
+               return "別の例で試す";
+             })()}
++            onCompare={(a, b) => setPhase({ k: "compare", a, b, back: "tried" })}
+             onNext={afterTried}
+           />
+         )}
++        {phase.k === "compare" && (
++          <Compare
++            p={p}
++            a={tried[triedKey(phase.a, exIdx)]}
++            b={tried[triedKey(phase.b, exIdx)]}
++            onBack={() => setPhase(phase.back === "tried" && lastTried ? lastTried : { k: "pick" })}
++          />
++        )}
+         {phase.k === "answer" && <Answer p={p} log={log} onCorrect={() => setPhase({ k: "card" })} />}
+         {phase.k === "decide" && (
+           <section className="panel">
+-            <Say>残ったのは {phase.choiceId} だけ。</Say>
+-            <h1 className="q">{phase.choiceId}（{(p.choices[phase.choiceId] ?? []).join(" ／ ")}）で決定する？</h1>
++            <Say>残ったのは {phase.choiceId} だけになったね。</Say>
++            <h1 className="q">
++              {phase.choiceId}（{(p.choices[phase.choiceId] ?? []).join(" ／ ")}）で決定する？
++            </h1>
+             <div className="row2">
+               <button type="button" className="btn" onClick={() => setPhase({ k: "pick" })}>
+-                もう一度見直す
++                見直す
+               </button>
+               <button type="button" className="btn btn-primary" onClick={() => decideFinal(phase.choiceId)}>
+                 {phase.choiceId} で決定
+@@ -202,8 +249,8 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+         )}
+         {phase.k === "done" && (
+           <section className="panel">
+-            <p className="ok-line">✓ クリア ・ 攻略カードを保存しました</p>
+-            <Say>おつかれさま。似た形が出たら、このカードを思い出そう。</Say>
++            <p className="ok-line">✓ クリア！ 攻略カードを保存しました</p>
++            <Say>おつかれさま。似た形の問題が出たら、このカードを思い出そう。</Say>
+             <div className="row2">
+               <button type="button" className="btn" onClick={exit}>
+                 一覧へ
+@@ -217,7 +264,6 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+           </section>
+         )}
+       </main>
+-      <StatusBar items={status} />
+     </div>
+   );
+ }
+@@ -236,20 +282,21 @@ function Purpose({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; o
+   const [miss, setMiss] = useState(false);
+   return (
+     <>
+-      <details className="desc">
+-        <summary>問題文を読む</summary>
++      <section className="block">
++        <h2 className="block-title">問題文</h2>
+         {p.description.map((d, i) => (
+-          <p key={i}>{d}</p>
++          <p key={i} className="desc-p">
++            {d}
++          </p>
+         ))}
+-      </details>
++      </section>
+       <CodeView code={p.code} />
+       <section className="panel">
+-        <Say>{p.format === "fill" ? "空欄はいったん置いておこう。全体をざっと眺めてね。" : "まずは全体をざっと眺めてね。"}</Say>
++        <Say>{p.format === "fill" ? "空欄はいったん置いておこう。まずは全体をざっと眺めてね。" : "まずは全体をざっと眺めてね。"}</Say>
+         <h1 className="q">このプログラムは、何をしていると思う？</h1>
+         <div className="options">
+           {p.purpose.options.map((o, i) => (
+-            <button key={i} type="button" className={`opt${picked === i ? " opt-on" : ""}`} onClick={() => setPicked(i)}>
+-              <span className="opt-key">[{i + 1}]</span>
++            <button key={i} type="button" className={`opt${picked === i ? " opt-on" : ""}`} aria-pressed={picked === i} onClick={() => setPicked(i)}>
+               {o}
+             </button>
+           ))}
+@@ -289,9 +336,8 @@ function Expect({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; on
+           <>
+             <h1 className="q">問題文の説明どおりなら、この例で返るのはいくつ？</h1>
+             {tries > 0 && <p className="warn">違うみたい。問題文の説明を読んで、プログラムを見ずに計算してみよう。</p>}
+-            <div className="answer-line">
+-              <span className="say-who">あなた&gt;</span> {input}
+-              <span className="cursor" />
++            <div className="answer-line" aria-live="polite">
++              {input || <span className="placeholder">数字を入力</span>}
+             </div>
+             <Keypad
+               value={input}
+@@ -311,7 +357,7 @@ function Expect({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; on
+         ) : (
+           <>
+             <h1 className="q">この例では {fmt(ex.expected)} が返れば正解。</h1>
+-            <p className="note">これが「期待値」。選択肢を当てはめて回したとき、この値にならないものは消せるよ。</p>
++            <p className="note">これが「期待値」。選択肢を当てはめて動かしたとき、この値にならないものは消せるよ。</p>
+             <button type="button" className="btn btn-primary" onClick={onDone}>
+               わかった
+             </button>
+@@ -322,44 +368,59 @@ function Expect({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; on
+   );
+ }
+ 
++function resultText(p: Problem, run: ChoiceRun): string {
++  if (run.error) return run.error.includes("ステップ") ? "ループが終わらない" : "途中で止まった";
++  return fmt(answerOf(p, run));
++}
++
+ function Pick({
+   p,
+   exIdx,
+   cstate,
++  tried,
+   notice,
+-  triedAny,
+   onTry,
+   onDecide,
++  onCompare,
+ }: {
+   p: Problem;
+   exIdx: number;
+   cstate: Record<string, ChoiceState>;
++  tried: Record<string, Tried>;
+   notice: string | null;
+-  triedAny: boolean;
+   onTry: (id: string, guided: boolean) => void;
+   onDecide: (id: string) => void;
++  onCompare: (a: string, b: string) => void;
+ }) {
+   const ex = p.examples[exIdx]!;
++  const here = Object.values(tried)
++    .filter((t) => t.exampleIndex === exIdx)
++    .sort((a, b) => a.order - b.order);
++  const [cmpA, setCmpA] = useState<string | null>(null);
++  const triedAny = here.length > 0;
+   return (
+     <>
+-      <CodeView code={p.code} />
+       <section className="panel">
+         {notice && <p className="notice">{notice}</p>}
+-        <Say>{triedAny ? "次の選択肢も試してみよう。" : "選択肢を1つ選んで、空欄に入れて回してみよう。"}</Say>
++        <Say>{triedAny ? "次の選択肢も試してみよう。前に試した結果は、下の「試した結果」で見返せるよ。" : "選択肢を1つ選んで、空欄に入れて動かしてみよう。"}</Say>
+         <p className="example">
+-          例：{ex.label} ・ 期待値 {fmt(ex.expected)}
++          例：{ex.label}　期待値：{fmt(ex.expected)}
+         </p>
+         <ul className="choices">
+           {Object.entries(p.choices).map(([id, cells]) => {
+             const st = cstate[id] ?? "untried";
++            const t = tried[triedKey(id, exIdx)];
+             return (
+               <li key={id} className={`choice choice-${st}`}>
+                 <div className="choice-head">
+                   <span className="choice-id">{id}</span>
+-                  <code className="choice-code">{cells.map((c) => c.replaceAll("\n", " ／ ")).join("  ｜  ")}</code>
+-                  {st === "removed" && <span className="tag tag-bad">合わない</span>}
+-                  {st === "pass" && <span className="tag tag-ok">合う</span>}
++                  <code className="choice-code">{cells.map((c) => c.replaceAll("\n", " ／ ")).join("　｜　")}</code>
+                 </div>
++                {t && (
++                  <p className={`choice-result ${t.matched ? "is-ok" : "is-bad"}`}>
++                    {t.matched ? "○ 合う" : "× 合わない"}：返した値 {resultText(p, t.run)}
++                  </p>
++                )}
+                 {st === "untried" && (
+                   <div className="choice-actions">
+                     <button type="button" className="btn btn-small btn-primary" onClick={() => onTry(id, true)}>
+@@ -380,16 +441,45 @@ function Pick({
+           })}
+         </ul>
+       </section>
++      {here.length >= 2 && (
++        <section className="block">
++          <h2 className="block-title">試した結果をくらべる</h2>
++          <p className="note">2つ選ぶと、どの行で動きが分かれたかを並べて見られるよ。</p>
++          <div className="chips">
++            {here.map((t) => (
++              <button
++                key={t.choiceId}
++                type="button"
++                className={`chip${cmpA === t.choiceId ? " chip-on" : ""}`}
++                aria-pressed={cmpA === t.choiceId}
++                onClick={() => {
++                  if (cmpA && cmpA !== t.choiceId) {
++                    onCompare(cmpA, t.choiceId);
++                    setCmpA(null);
++                  } else setCmpA(cmpA === t.choiceId ? null : t.choiceId);
++                }}
++              >
++                {t.choiceId}
++              </button>
++            ))}
++          </div>
++        </section>
++      )}
++      <CodeView code={p.code} />
+     </>
+   );
+ }
+ 
++type Question = ReturnType<typeof pickQuestions>[number];
++
+ function Trace({
+   p,
+   run,
+   fills,
+   choiceId,
+   exampleLabel,
++  compareWith,
++  combo,
+   onAnswer,
+   onHint,
+   onFinish,
+@@ -399,13 +489,16 @@ function Trace({
+   fills?: Record<string, string>;
+   choiceId: string | null;
+   exampleLabel: string;
+-  onAnswer: (q: ReturnType<typeof pickQuestions>[number], given: number | boolean, attempt: number) => MistakeTag[];
+-  onHint: (q: ReturnType<typeof pickQuestions>[number], hintId: string) => void;
++  compareWith?: Tried;
++  combo: number;
++  onAnswer: (q: Question, given: number | boolean, attempt: number) => MistakeTag[];
++  onHint: (q: Question, hintId: string) => void;
+   onFinish: () => void;
+ }) {
+   const finishLabel = choiceId ? "結果を見る（期待値とくらべる）" : "答えを選ぶへ";
+   const trace = run.trace;
+   const questions = useMemo(() => pickQuestions(p, trace), [p, trace]);
++  const diffIndex = useMemo(() => (compareWith ? compareTraces(trace, compareWith.run.trace).diffIndex : null), [trace, compareWith]);
+   const [cursor, setCursor] = useState(0);
+   const [qIdx, setQIdx] = useState(0);
+   const [input, setInput] = useState("");
+@@ -437,7 +530,7 @@ function Trace({
+     const n = attempt + 1;
+     const tags = onAnswer(q, given, n);
+     if (tags.length === 0) {
+-      setFlash(n === 1 ? "正解！" : "そのとおり！");
++      setFlash(n === 1 ? (combo + 1 > 1 ? `正解！ ${combo + 1}回連続` : "正解！") : "そのとおり！");
+       setQIdx((i) => i + 1);
+       setAttempt(0);
+       setHint(null);
+@@ -461,14 +554,31 @@ function Trace({
+     setCursor(q ? q.stepIndex : trace.length - 1);
+   };
+ 
++  // 前に試した選択肢との見くらべ（質問に答えている間は、答えが分かってしまうので出さない）
++  let compareNote: { kind: "same" | "split" | "after"; text: string } | null = null;
++  if (compareWith && !atQ) {
++    const other = compareWith.run.trace[cursor];
++    const b = compareWith.choiceId;
++    if (diffIndex === null || cursor < diffIndex) {
++      compareNote = { kind: "same", text: `ここまでは、さっきの ${b} と同じ動き。` };
++    } else if (cursor === diffIndex) {
++      compareNote = {
++        kind: "split",
++        text: other ? `ここで ${b} と分かれた！ ${b} のときは ${other.line}行目で「${stepChange(compareWith.run.trace, cursor)}」だった。` : `ここで ${b} と分かれた！ ${b} はここで終わっていた。`,
++      };
++    } else {
++      compareNote = { kind: "after", text: `${b} とは別の道を進んでいるよ。` };
++    }
++  }
++
+   return (
+     <>
+       <p className="checking">
+-        例 <b className="ex">{exampleLabel}</b>
++        例：<b>{exampleLabel}</b>
+         {choiceId && (
+           <>
+-            {" "}
+-            ・ 空欄に <b>{choiceId}</b> を入れて回しています
++            <br />
++            空欄に <b className="accent">{choiceId}</b> を入れて動かしています
+           </>
+         )}
+       </p>
+@@ -476,6 +586,7 @@ function Trace({
+       <MemoryView vars={vars} hidden={atQ ? q.target : undefined} changed={atQ ? [] : changed} />
+       <section className="panel" ref={panelRef}>
+         {flash && <p className="ok-line">{flash}</p>}
++        {compareNote && <p className={`compare-note compare-${compareNote.kind}`}>{compareNote.text}</p>}
+         {step.note && !atQ && <p className="note">{step.note}</p>}
+         {atQ ? (
+           <>
+@@ -492,9 +603,8 @@ function Trace({
+               </div>
+             ) : (
+               <>
+-                <div className="answer-line">
+-                  <span className="say-who">あなた&gt;</span> {q.target} = {input}
+-                  <span className="cursor" />
++                <div className="answer-line" aria-live="polite">
++                  <span className="answer-var">{q.target} =</span> {input || <span className="placeholder">数字を入力</span>}
+                 </div>
+                 <Keypad
+                   value={input}
+@@ -528,7 +638,7 @@ function Trace({
+                 ? choiceId
+                   ? `最後まで追えたね。${choiceId} を入れたときの結果が、期待値と同じかくらべよう。`
+                   : "最後まで追えたね。この結果をもとに、問題の答えを選ぼう。"
+-                : `${step.line}行目を実行したよ。変数の箱の色が変わったところを確認しよう。`}
++                : `${step.line}行目を実行したよ。色が変わった箱を確認しよう。`}
+             </Say>
+             <div className="row2">
+               {!last && q && q.stepIndex > cursor + 1 && (
+@@ -547,36 +657,132 @@ function Trace({
+   );
+ }
+ 
+-function Tried({ p, run, choiceId, exampleIndex, matched, nextLabel, onNext }: { p: Problem; run: ChoiceRun; choiceId: string; exampleIndex: number; matched: boolean; nextLabel: string; onNext: () => void }) {
++function TriedView({
++  p,
++  run,
++  choiceId,
++  exampleIndex,
++  matched,
++  history,
++  previous,
++  nextLabel,
++  onCompare,
++  onNext,
++}: {
++  p: Problem;
++  run: ChoiceRun;
++  choiceId: string;
++  exampleIndex: number;
++  matched: boolean;
++  history: Tried[];
++  previous?: Tried;
++  nextLabel: string;
++  onCompare: (a: string, b: string) => void;
++  onNext: () => void;
++}) {
+   const ex = p.examples[exampleIndex]!;
++  return (
++    <section className="panel">
++      <p className={matched ? "ok-line" : "bad-line"}>
++        {choiceId}：{matched ? "○ 合う" : "× 合わない"}
++      </p>
++      <table className="result">
++        <tbody>
++          <tr>
++            <th>例</th>
++            <td>{ex.label}</td>
++          </tr>
++          <tr>
++            <th>期待値</th>
++            <td>{fmt(ex.expected)}</td>
++          </tr>
++          <tr>
++            <th>返した値</th>
++            <td>{resultText(p, run)}</td>
++          </tr>
++        </tbody>
++      </table>
++      <Say>{matched ? `この例では合ったね。${choiceId} は候補として残しておこう。` : `期待値と違うから、${choiceId} は消せるね。`}</Say>
++
++      {history.length > 0 && (
++        <div className="history">
++          <h2 className="block-title">これまでに試した結果</h2>
++          <table className="result history-table">
++            <thead>
++              <tr>
++                <th>選択肢</th>
++                <th>返した値</th>
++                <th>判定</th>
++              </tr>
++            </thead>
++            <tbody>
++              {history.map((t) => (
++                <tr key={t.choiceId} className={t.choiceId === choiceId ? "is-now" : undefined}>
++                  <td>{t.choiceId}</td>
++                  <td>{resultText(p, t.run)}</td>
++                  <td className={t.matched ? "is-ok" : "is-bad"}>{t.matched ? "○ 合う" : "× 合わない"}</td>
++                </tr>
++              ))}
++            </tbody>
++          </table>
++        </div>
++      )}
++
++      {previous && (
++        <button type="button" className="btn" onClick={() => onCompare(previous.choiceId, choiceId)}>
++          さっきの {previous.choiceId} と、どこで分かれたか見る
++        </button>
++      )}
++      <button type="button" className="btn btn-primary" onClick={onNext}>
++        {nextLabel}
++      </button>
++    </section>
++  );
++}
++
++function Compare({ p, a, b, onBack }: { p: Problem; a?: Tried; b?: Tried; onBack: () => void }) {
++  if (!a || !b) return null;
++  const { rows, diffIndex } = compareTraces(a.run.trace, b.run.trace);
+   return (
+     <>
+-      <CodeView code={p.code} fills={Object.fromEntries(p.blanks.map((b, i) => [b, (p.choices[choiceId]?.[i] ?? "").replaceAll("\n", " ／ ")]))} />
+       <section className="panel">
+-        <p className={matched ? "ok-line" : "bad-line"}>
+-          {choiceId}：{matched ? "合う" : "合わない"}
+-        </p>
+-        <table className="result">
+-          <tbody>
+-            <tr>
+-              <th>例</th>
+-              <td>{ex.label}</td>
+-            </tr>
++        <h1 className="q">
++          {a.choiceId} と {b.choiceId} をくらべる
++        </h1>
++        <p className="note">上から実行した順に並べています。色のついた行で、2つの動きが分かれました。</p>
++        <table className="compare">
++          <thead>
+             <tr>
+-              <th>期待値</th>
+-              <td>{fmt(ex.expected)}</td>
+-            </tr>
+-            <tr>
+-              <th>実際の値</th>
+-              <td>{run.error ? `途中で止まった（${run.error.includes("ステップ") ? "ループが終わらない" : run.error}）` : fmt(answerOf(p, run))}</td>
++              <th>行</th>
++              <th>
++                {a.choiceId}（{a.matched ? "合う" : "合わない"}）
++              </th>
++              <th>
++                {b.choiceId}（{b.matched ? "合う" : "合わない"}）
++              </th>
+             </tr>
++          </thead>
++          <tbody>
++            {rows.map((r) => (
++              <tr key={r.index} className={r.index === diffIndex ? "row-split" : diffIndex !== null && r.index > diffIndex ? "row-after" : undefined}>
++                <td className="compare-line">{r.a?.line ?? r.b?.line}</td>
++                <td>{r.a ? stepChange(a.run.trace, r.index) : "（ここで終わり）"}</td>
++                <td>{r.b ? stepChange(b.run.trace, r.index) : "（ここで終わり）"}</td>
++              </tr>
++            ))}
+           </tbody>
+         </table>
+-        <Say>{matched ? `この例では合ったね。${choiceId} は候補として残しておこう。` : `期待どおりにならないから、${choiceId} は消せるね。`}</Say>
+-        <button type="button" className="btn btn-primary" onClick={onNext}>
+-          {nextLabel}
++        {diffIndex !== null && (
++          <p className="compare-note compare-split">
++            {rows[diffIndex]!.a?.line ?? rows[diffIndex]!.b?.line}行目で分かれた：{a.choiceId} は「{rows[diffIndex]!.a ? stepChange(a.run.trace, diffIndex) : "終わり"}」、{b.choiceId} は「
++            {rows[diffIndex]!.b ? stepChange(b.run.trace, diffIndex) : "終わり"}」
++          </p>
++        )}
++        <button type="button" className="btn btn-primary" onClick={onBack}>
++          戻る
+         </button>
+       </section>
++      <CodeView code={p.code} current={diffIndex !== null ? (rows[diffIndex]!.a?.line ?? rows[diffIndex]!.b?.line) : undefined} />
+     </>
+   );
+ }
+@@ -587,7 +793,6 @@ function Answer({ p, log, onCorrect }: { p: Problem; log: (e: NewEvent) => void;
+   const output = run.returnValue;
+   return (
+     <>
+-      <MemoryView vars={varsUntil(run.trace, run.trace.length - 1)} />
+       <section className="panel">
+         <div className="result-box">
+           <span className="result-label">{typeof output === "string" ? "出力された内容" : "最後に返した値（戻り値）"}</span>
+@@ -616,6 +821,7 @@ function Answer({ p, log, onCorrect }: { p: Problem; log: (e: NewEvent) => void;
+           ))}
+         </div>
+       </section>
++      <MemoryView vars={varsUntil(run.trace, run.trace.length - 1)} />
+     </>
+   );
+ }
+@@ -636,31 +842,31 @@ function CardStep({ p, facts, score, onSaved }: { p: Problem; facts: SessionFact
+   return (
+     <section className="panel">
+       <p className="ok-line">
+-        ✓ 正解 ・ 一発正解 {score.firstTry}/{score.asked} ・ ヒント {score.hints}回
++        ✓ 正解！ 一発正解 {score.firstTry}/{score.asked} ・ ヒント {score.hints}回
+       </p>
+-      <Say>決め手になった瞬間はどれ？</Say>
++      <Say>決め手になった瞬間を、攻略カードに残そう。どれが一番効いた？</Say>
+       <div className="options">
+         {moments.map((mm, i) => (
+-          <button key={mm.id} type="button" className={`opt${sel === i ? " opt-on" : ""}`} onClick={() => setSel(i)}>
++          <button key={mm.id} type="button" className={`opt${sel === i ? " opt-on" : ""}`} aria-pressed={sel === i} onClick={() => setSel(i)}>
+             {mm.label}
+           </button>
+         ))}
+       </div>
+       <div className="card-edit">
+         <label>
+-          ## 場面
++          場面
+           <textarea value={scene} onChange={(e) => setScene(e.target.value)} rows={2} />
+         </label>
+         <label>
+-          ## やったこと
++          やったこと
+           <textarea value={action} onChange={(e) => setAction(e.target.value)} rows={2} />
+         </label>
+         <label>
+-          ## 結果
++          結果
+           <textarea value={result} onChange={(e) => setResult(e.target.value)} rows={2} />
+         </label>
+         <label>
+-          ## 一言（任意）
++          一言（任意）
+           <input type="text" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="自分の言葉で" />
+         </label>
+       </div>
+diff --git a/src/app/parts.tsx b/src/app/parts.tsx
+index a9ad4b7..0f88878 100644
+--- a/src/app/parts.tsx
++++ b/src/app/parts.tsx
+@@ -16,33 +16,21 @@ export function fmt(v: Value | undefined): string {
+   return String(v);
+ }
+ 
+-/** 上のタブ（エディタ風） */
+-export function TabBar({ title, onBack, right }: { title: ReactNode; onBack?: () => void; right?: ReactNode }) {
++/** 画面上部の見出し。左に戻るボタン、右に小さな補足。 */
++export function Header({ title, onBack, backLabel = "戻る", right }: { title: ReactNode; onBack?: () => void; backLabel?: string; right?: ReactNode }) {
+   return (
+-    <div className="tabbar">
++    <header className="header">
+       {onBack && (
+-        <button type="button" className="tab-back" aria-label="一覧に戻る" onClick={onBack}>
+-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
++        <button type="button" className="header-back" onClick={onBack}>
++          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+             <path d="M15 5l-7 7 7 7" />
+           </svg>
++          {backLabel}
+         </button>
+       )}
+-      <span className="tab tab-active">{title}</span>
+-      {right && <span className="tab-right">{right}</span>}
+-    </div>
+-  );
+-}
+-
+-/** 下のステータスバー */
+-export function StatusBar({ items }: { items: ReactNode[] }) {
+-  return (
+-    <footer className="statusbar">
+-      {items.map((it, i) => (
+-        <span key={i} className={i === items.length - 1 && items.length > 2 ? "push-right" : undefined}>
+-          {it}
+-        </span>
+-      ))}
+-    </footer>
++      <span className="header-title">{title}</span>
++      {right && <span className="header-right">{right}</span>}
++    </header>
+   );
+ }
+ 
+@@ -87,7 +75,7 @@ export function MemoryView({ vars, hidden, changed }: { vars: Vars; hidden?: str
+   if (entries.length === 0) return null;
+   return (
+     <section className="memory" aria-label="変数の箱">
+-      <span className="memory-label">変数の箱</span>
++      <h2 className="block-title">変数の箱</h2>
+       <div className="memory-grid">
+         {entries.map(([k, v]) => {
+           const isHidden = hidden === k;
+@@ -179,7 +167,8 @@ export function Keypad({ value, onChange, onEnter, onHint, enterLabel = "決定"
+ export function Say({ children }: { children: ReactNode }) {
+   return (
+     <p className="say">
+-      <span className="say-who">先輩&gt;</span> {children}
++      <span className="say-who">先輩</span>
++      <span className="say-text">{children}</span>
+     </p>
+   );
+ }
+diff --git a/src/core/session.ts b/src/core/session.ts
+index b66b73e..80f5d07 100644
+--- a/src/core/session.ts
++++ b/src/core/session.ts
+@@ -153,3 +153,53 @@ export function momentsFor(p: Problem, f: SessionFacts): Moment[] {
+ 
+ /** 解いた記録を表示用に数えるための小さな型。 */
+ export type Score = { asked: number; correctFirstTry: number; hints: number };
++
++/** トレースの1ステップを「x = 3、【a】 = true」のような短い文にする（振り返り用）。 */
++export function stepSummary(vars: Vars): string {
++  return Object.entries(vars)
++    .map(([k, v]) => `${k} = ${formatValue(v)}`)
++    .join("、");
++}
++
++export function formatValue(v: Value | undefined): string {
++  if (v === undefined) return "";
++  if (v === null) return "未定義";
++  if (typeof v === "string") return `"${v}"`;
++  if (Array.isArray(v)) return `{${v.map((x) => formatValue(x)).join(", ")}}`;
++  return String(v);
++}
++
++/**
++ * そのステップで「起きたこと」だけを短い文にする。
++ * 値が変わった変数と、条件・空欄（x ≠ y や【b】など、変数名でないもの）だけを出す。
++ */
++export function stepChange(trace: TraceStep[], i: number): string {
++  const step = trace[i];
++  if (!step) return "";
++  const prev = i > 0 ? varsUntil(trace, i - 1) : {};
++  const keys = Object.keys(step.vars).filter((k) => !/^[A-Za-z_]\w*$/.test(k) || k === "return" || !(k in prev) || !sameValue(prev[k]!, step.vars[k]!));
++  const picked: Vars = {};
++  for (const k of keys) picked[k] = step.vars[k]!;
++  return keys.length ? stepSummary(picked) : "（変化なし）";
++}
++
++/** 2つのトレースを並べたときの1行分。 */
++export type CompareRow = { index: number; a?: TraceStep; b?: TraceStep; same: boolean };
++
++/**
++ * 2つの選択肢のトレースを、実行した順に並べる。
++ * diffIndex は最初に動きが分かれた行（同じ行番号・同じ値でなくなった最初の位置）。
++ */
++export function compareTraces(a: TraceStep[], b: TraceStep[]): { rows: CompareRow[]; diffIndex: number | null } {
++  const n = Math.max(a.length, b.length);
++  const rows: CompareRow[] = [];
++  let diffIndex: number | null = null;
++  for (let i = 0; i < n; i++) {
++    const x = a[i];
++    const y = b[i];
++    const same = !!x && !!y && x.line === y.line && sameValue(x.vars, y.vars);
++    if (!same && diffIndex === null) diffIndex = i;
++    rows.push({ index: i, a: x, b: y, same });
++  }
++  return { rows, diffIndex };
++}
+diff --git a/src/styles.css b/src/styles.css
+index df36168..579debf 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -1,202 +1,227 @@
++/*
++ * 見やすさ優先のシンプルな配色。
++ * - 白い背景に濃い文字（コントラスト比 4.5 以上）
++ * - 色は「いまの行・正解・まちがい」の意味があるところだけに使う
++ * - 等幅フォントはプログラムと値だけ。説明文はふつうの文字
++ */
+ :root {
+-  --bg: #0d1016;
+-  --bg-deep: #090b10;
+-  --panel: #11151d;
+-  --line: #1c2230;
+-  --line-strong: #2a3142;
+-  --text: #e2e6ee;
+-  --text-2: #a6aebf;
+-  --text-3: #8d95a7;
+-  --dim: #6b7385;
+-  --accent: #5eead4;
+-  --accent-ink: #062420;
+-  --accent-bg: #0f2a28;
+-  --good: #4ade80;
+-  --bad: #f87171;
+-  --bad-bg: #2a1418;
+-  --warn: #f5a524;
+-  --kw: #c4b5fd;
+-  --mono: "JetBrains Mono", "M PLUS 1 Code", ui-monospace, monospace;
++  --bg: #ffffff;
++  --bg-soft: #f5f7f8;
++  --line: #dde2e6;
++  --line-strong: #b8c0c7;
++  --text: #1a1f24;
++  --text-2: #3d464f;
++  --text-3: #5a646e;
++  --accent: #0f766e;
++  --accent-strong: #0b5f58;
++  --accent-bg: #e6f4f2;
++  --mark: #fff4c2;
++  --good: #15803d;
++  --good-bg: #eaf6ee;
++  --bad: #b91c1c;
++  --bad-bg: #fdeeee;
++  --warn: #92400e;
++  --warn-bg: #fff6e5;
+   --code: "M PLUS 1 Code", "JetBrains Mono", ui-monospace, monospace;
+-  --sans: "Noto Sans JP", system-ui, sans-serif;
+-  color-scheme: dark;
++  --sans: "Noto Sans JP", system-ui, -apple-system, "Hiragino Sans", sans-serif;
++  color-scheme: light;
+ }
+ 
+ * { box-sizing: border-box; }
+ html, body, #root { height: 100%; }
+-body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-text-size-adjust: 100%; }
++body { margin: 0; background: var(--bg-soft); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.7; -webkit-text-size-adjust: 100%; overflow-wrap: anywhere; }
+ button { font: inherit; color: inherit; }
+ a { color: var(--accent); }
++h1, h2, p { margin: 0; }
+ 
+-.screen { max-width: 560px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+-.main { flex: 1; overflow-y: auto; padding-bottom: 12px; }
++.screen { max-width: 560px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow-x: clip; }
++.main { flex: 1; padding-bottom: 16px; }
+ 
+-/* エディタ風のタブ */
+-.tabbar { position: sticky; top: 0; z-index: 2; height: 44px; display: flex; align-items: stretch; background: var(--bg-deep); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; padding-top: env(safe-area-inset-top); }
+-.tab-back { width: 44px; border: 0; border-right: 1px solid var(--line); background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
+-.tab { display: flex; align-items: center; padding: 0 16px; }
+-.tab-active { background: var(--bg); border-top: 2px solid var(--accent); }
+-.tab-right { margin-left: auto; display: flex; align-items: center; padding: 0 12px; color: var(--accent); font-family: var(--code); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++/* 見出し */
++.header { position: sticky; top: 0; z-index: 2; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: env(safe-area-inset-top) 12px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
++.header-back { min-height: 40px; display: inline-flex; align-items: center; gap: 2px; padding: 0 10px 0 4px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); cursor: pointer; font-size: 14px; flex: none; }
++.header-title { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.header-right { margin-left: auto; flex: none; font-size: 13px; color: var(--text-3); }
+ .accent { color: var(--accent); }
+ 
+-.statusbar { position: sticky; bottom: 0; min-height: 26px; display: flex; align-items: center; gap: 14px; padding: 0 12px calc(env(safe-area-inset-bottom)) 12px; background: var(--accent); color: var(--accent-ink); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+-.push-right { margin-left: auto; }
++.bottomnav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--bg); padding-bottom: env(safe-area-inset-bottom); }
++.bottomnav button { min-height: 54px; border: 0; background: none; color: var(--text-3); font-size: 14px; cursor: pointer; border-top: 3px solid transparent; }
++.bottomnav .nav-on { color: var(--accent); border-top-color: var(--accent); font-weight: 700; }
+ 
+-.bottomnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--bg); }
+-.bottomnav button { height: 52px; border: 0; background: none; color: var(--text-3); font-size: 13px; cursor: pointer; border-top: 2px solid transparent; }
+-.bottomnav .nav-on { color: var(--accent); border-top-color: var(--accent); }
+-
+-/* コード */
+-.code { padding: 8px 0; font-family: var(--code); font-size: 13px; line-height: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+-.code-line { display: flex; white-space: pre; min-width: max-content; padding-right: 12px; }
+-.code-no { width: 38px; flex: none; text-align: right; padding-right: 12px; color: #3d4556; user-select: none; }
+-.code-text { color: var(--text-2); }
+-.code-current { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+-.code-current .code-no { color: var(--accent); font-weight: 500; }
+-.code-current .code-text { color: var(--text); font-weight: 500; }
+-.code-blank { color: var(--bg); background: var(--text-3); padding: 0 4px; border-radius: 2px; }
+-.code-fill { color: var(--accent); border-bottom: 1px dashed var(--accent); }
++/* ステップ表示（いまどこ？） */
++.steps { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 4px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-3); }
++.steps li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
++.steps li + li::before { content: "›"; margin-right: 2px; color: var(--line-strong); }
++.step-no { width: 20px; height: 20px; display: inline-grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 11px; }
++.step-done .step-no { border-color: var(--accent); color: var(--accent); }
++.step-now { color: var(--text); font-weight: 700; }
++.step-now .step-no { background: var(--accent); border-color: var(--accent); color: #fff; }
++
++/* まとまり */
++.block { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
++.block-title { font-size: 13px; font-weight: 700; color: var(--text-3); }
++.desc-p { font-size: 15px; color: var(--text-2); }
++
++/* プログラム：画面幅で折り返す（横スクロールしない） */
++.code { margin: 12px 12px 0; padding: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); font-family: var(--code); font-size: 14px; line-height: 1.6; }
++.code-line { display: flex; padding: 2px 10px 2px 0; }
++.code-no { width: 30px; flex: none; text-align: right; padding-right: 8px; color: #8a949d; user-select: none; }
++.code-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
++.code-current { background: var(--mark); box-shadow: inset 4px 0 0 var(--accent); }
++.code-current .code-no { color: var(--accent-strong); font-weight: 700; }
++.code-current .code-text { font-weight: 700; }
++.code-blank { color: #fff; background: var(--text-3); padding: 0 4px; border-radius: 4px; }
++.code-fill { color: var(--accent-strong); background: var(--accent-bg); border-bottom: 2px solid var(--accent); padding: 0 2px; }
+ 
+ /* 変数の箱 */
+-.memory { padding: 12px 16px 14px; border-bottom: 1px solid var(--line); }
+-.memory-label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 8px; letter-spacing: 0.06em; }
+-.memory-grid { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; font-family: var(--mono); }
+-.mem-item { display: flex; flex-direction: column; gap: 4px; }
+-.mem-name { font-size: 12px; color: var(--text-2); font-family: var(--code); }
+-.mem-name-q { color: var(--accent); }
+-.mem-box { min-width: 44px; height: 40px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); font-size: 16px; font-family: var(--mono); }
+-.mem-changed { border: 2px solid var(--accent); background: var(--accent-bg); font-weight: 700; }
+-.mem-q { border: 2px dashed var(--accent); color: var(--accent); }
+-.arr { display: inline-flex; }
++.memory { padding: 12px 16px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
++.memory-grid { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; }
++.mem-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
++.mem-name { font-size: 13px; color: var(--text-2); font-family: var(--code); }
++.mem-name-q { color: var(--accent); font-weight: 700; }
++.mem-box { min-width: 44px; height: 42px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); font-size: 17px; font-family: var(--code); }
++.mem-changed { border: 2px solid var(--accent); background: var(--mark); font-weight: 700; }
++.mem-q { border: 2px dashed var(--accent); color: var(--accent); font-weight: 700; }
++.arr { display: flex; flex-wrap: wrap; gap: 4px; }
+ .arr-cell { display: inline-flex; flex-direction: column; align-items: center; }
+-.arr-cell + .arr-cell .mem-box { border-left: 0; }
+-.arr-idx { font-size: 10px; color: var(--dim); }
+-.matrix { border-collapse: collapse; font-family: var(--mono); font-size: 13px; }
+-.matrix td { width: 26px; height: 24px; text-align: center; border: 1px solid var(--line-strong); color: var(--text-3); }
+-.matrix .matrix-on { color: var(--accent); font-weight: 700; background: var(--accent-bg); }
+-
+-/* 下のパネル（先輩とのやりとり） */
+-.panel { scroll-margin-bottom: 40px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg-deep); border-top: 1px solid var(--line); }
+-.say { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text-3); font-family: var(--mono), var(--sans); }
+-.say-who { color: var(--accent); font-family: var(--mono); }
+-.q { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
+-.note, .source, .example, .desc-inline { margin: 0; font-size: 13px; color: var(--text-3); line-height: 1.6; }
+-.source { font-size: 11px; color: var(--dim); }
+-.example { font-family: var(--code); color: var(--accent); }
+-.warn { margin: 0; font-size: 14px; line-height: 1.6; color: var(--warn); }
+-.notice { margin: 0; padding: 10px 12px; border-left: 2px solid var(--warn); background: #1a1610; font-size: 13px; line-height: 1.6; }
+-.ok-line { margin: 0; font-family: var(--mono); font-weight: 700; color: var(--good); }
+-.bad-line { margin: 0; font-family: var(--mono); font-weight: 700; color: var(--bad); }
+-.checking { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--text-3); border-bottom: 1px solid var(--line); }
+-.checking b { color: var(--accent); }
+-
+-.btn { min-height: 48px; padding: 0 16px; border-radius: 3px; border: 1px solid var(--line-strong); background: transparent; cursor: pointer; font-size: 14px; }
+-.btn:disabled { opacity: 0.4; cursor: default; }
+-.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+-.btn-small { min-height: 40px; font-size: 13px; padding: 0 12px; }
++.arr-idx { font-size: 11px; color: var(--text-3); }
++.matrix { border-collapse: collapse; font-family: var(--code); font-size: 14px; }
++.matrix td { width: 28px; height: 26px; text-align: center; border: 1px solid var(--line-strong); color: var(--text-3); }
++.matrix .matrix-on { color: var(--accent-strong); font-weight: 700; background: var(--accent-bg); }
++
++/* 先輩とのやりとり */
++.panel { scroll-margin-bottom: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
++.say { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; color: var(--text-2); }
++.say-who { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-strong); font-size: 12px; font-weight: 700; line-height: 1.8; }
++.say-text { min-width: 0; }
++.q { font-size: 19px; font-weight: 700; line-height: 1.5; }
++.note { font-size: 14px; color: var(--text-3); }
++.source { font-size: 12px; color: var(--text-3); }
++.example { font-size: 15px; font-weight: 700; color: var(--text); padding: 8px 12px; background: var(--bg-soft); border-radius: 8px; }
++.warn { font-size: 15px; color: var(--warn); background: var(--warn-bg); padding: 8px 12px; border-radius: 8px; }
++.notice { padding: 10px 12px; border-left: 4px solid var(--warn); background: var(--warn-bg); font-size: 14px; }
++.ok-line { font-weight: 700; color: var(--good); font-size: 17px; }
++.bad-line { font-weight: 700; color: var(--bad); font-size: 17px; }
++.checking { margin: 12px 12px 0; padding: 8px 12px; font-size: 14px; color: var(--text-2); background: var(--accent-bg); border-radius: 8px; }
++.checking b { color: var(--text); }
++.checking .accent { color: var(--accent-strong); font-size: 16px; }
++
++/* 前の選択肢との見くらべ */
++.compare-note { padding: 8px 12px; border-radius: 8px; font-size: 14px; }
++.compare-same { background: var(--bg-soft); color: var(--text-3); }
++.compare-split { background: var(--mark); color: var(--text); font-weight: 700; border-left: 4px solid #d4a300; }
++.compare-after { background: var(--bg-soft); color: var(--text-3); }
++
++/* ボタン */
++.btn { min-height: 50px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); cursor: pointer; font-size: 15px; font-weight: 500; line-height: 1.4; }
++.btn:disabled { opacity: 0.45; cursor: default; }
++.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
++.btn-small { min-height: 42px; font-size: 14px; padding: 0 10px; }
+ .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+-.link-btn { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text-3); text-decoration: underline; cursor: pointer; font-size: 13px; }
++.link-btn { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent-strong); text-decoration: underline; cursor: pointer; font-size: 14px; }
+ 
+-.options { display: flex; flex-direction: column; gap: 6px; }
+-.opt { min-height: 48px; padding: 8px 12px; display: flex; gap: 12px; align-items: center; text-align: left; border-radius: 3px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 15px; line-height: 1.5; }
+-.opt-on { border-color: var(--accent); background: #0f1a1d; }
+-.opt-key { font-family: var(--mono); font-size: 13px; color: var(--accent); }
++.options { display: flex; flex-direction: column; gap: 8px; }
++.opt { min-height: 50px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; text-align: left; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); cursor: pointer; font-size: 15px; line-height: 1.5; }
++.opt-on { border: 2px solid var(--accent); background: var(--accent-bg); font-weight: 700; }
++.opt-key { flex: none; font-weight: 700; color: var(--accent-strong); }
+ 
+-.answer-line { height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--accent); border-radius: 3px; font-family: var(--mono); font-size: 16px; }
+-.cursor { width: 9px; height: 18px; background: var(--accent); animation: blink 1s steps(1) infinite; }
+-@keyframes blink { 50% { opacity: 0; } }
+-@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
++.answer-line { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border: 2px solid var(--accent); border-radius: 10px; font-family: var(--code); font-size: 18px; font-weight: 700; }
++.answer-var { color: var(--text-2); font-weight: 400; }
++.placeholder { color: #9aa3ab; font-family: var(--sans); font-size: 14px; font-weight: 400; }
+ 
+-.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; font-family: var(--mono); }
+-.key { height: 46px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-family: var(--mono); font-size: 18px; cursor: pointer; }
++.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
++.key { height: 48px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); font-size: 20px; cursor: pointer; }
+ .key:active { background: var(--accent-bg); }
+-.key-sub { background: transparent; border-color: var(--line-strong); color: var(--text-3); font-size: 13px; }
+-.key-enter { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 14px; font-weight: 700; grid-column: span 2; }
++.key-sub { background: var(--bg-soft); color: var(--text-2); font-size: 14px; }
++.key-enter { background: var(--accent); color: #fff; border-color: var(--accent); font-size: 16px; font-weight: 700; grid-column: span 2; }
+ .key-wide { grid-column: span 3; }
+-.key:disabled { opacity: 0.4; }
++.key:disabled { opacity: 0.45; }
+ 
+ /* 選択肢 */
+-.choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+-.choice { padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; display: flex; flex-direction: column; gap: 8px; }
+-.choice-removed { opacity: 0.55; }
++.choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
++.choice { padding: 12px; border: 1px solid var(--line-strong); border-radius: 10px; display: flex; flex-direction: column; gap: 8px; }
++.choice-removed { background: var(--bg-soft); color: var(--text-3); }
+ .choice-removed .choice-code { text-decoration: line-through; }
+-.choice-pass { border-color: var(--good); }
++.choice-pass { border: 2px solid var(--good); }
+ .choice-head { display: flex; gap: 10px; align-items: baseline; }
+-.choice-id { font-weight: 700; }
+-.choice-code { flex: 1; font-family: var(--code); font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
++.choice-id { font-weight: 700; font-size: 17px; flex: none; }
++.choice-code { flex: 1; min-width: 0; font-family: var(--code); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
++.choice-result { font-size: 14px; font-weight: 700; }
+ .choice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+-.tag { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
+-.tag-ok { color: var(--good); border: 1px solid var(--good); }
+-.tag-bad { color: var(--bad); border: 1px solid var(--bad); }
++.is-ok { color: var(--good); }
++.is-bad { color: var(--bad); }
++
++.chips { display: flex; flex-wrap: wrap; gap: 8px; }
++.chip { min-width: 52px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); font-weight: 700; cursor: pointer; }
++.chip-on { background: var(--accent); color: #fff; border-color: var(--accent); }
++
++/* 表 */
++.result { border-collapse: collapse; font-size: 15px; width: 100%; }
++.result th { text-align: left; color: var(--text-3); font-weight: 400; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top; }
++.result td { font-family: var(--code); padding: 6px 0; overflow-wrap: anywhere; }
++.history { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
++.history-table th, .history-table td { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; }
++.history-table thead th { font-size: 13px; }
++.history-table td:last-child { font-family: var(--sans); font-weight: 700; white-space: nowrap; }
++.history-table .is-now td { background: var(--bg-soft); }
++
++.compare { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 13px; }
++.compare th { text-align: left; font-size: 13px; padding: 6px; border-bottom: 2px solid var(--line-strong); }
++.compare th:first-child, .compare td:first-child { width: 36px; text-align: right; }
++.compare td { padding: 6px; border-bottom: 1px solid var(--line); font-family: var(--code); vertical-align: top; overflow-wrap: anywhere; }
++.compare .compare-line { color: var(--text-3); }
++.compare .row-split td { background: var(--mark); font-weight: 700; }
++.compare .row-after td { color: var(--text-3); }
++
++.card-edit { display: flex; flex-direction: column; gap: 10px; }
++.card-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--text-2); }
++.card-edit textarea, .card-edit input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); font-weight: 400; resize: vertical; }
+ 
+-.result { border-collapse: collapse; font-size: 14px; }
+-.result th { text-align: left; color: var(--dim); font-weight: 400; padding: 4px 12px 4px 0; white-space: nowrap; }
+-.result td { font-family: var(--code); padding: 4px 0; word-break: break-all; }
+-
+-.desc { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.7; color: var(--text-2); }
+-.desc summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+-
+-.card-edit { display: flex; flex-direction: column; gap: 8px; }
+-.card-edit label { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 12px; color: var(--kw); }
+-.card-edit textarea, .card-edit input { width: 100%; padding: 8px 10px; border-radius: 3px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font: 14px/1.6 var(--sans); resize: vertical; }
++/* 結果と問題文 */
++.result-box { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 2px solid var(--accent); border-radius: 10px; background: var(--accent-bg); }
++.result-label { font-size: 13px; color: var(--text-2); }
++.result-value { font-family: var(--code); font-size: 22px; font-weight: 700; color: var(--accent-strong); overflow-wrap: anywhere; }
++.question-text { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; color: var(--text-2); background: var(--bg-soft); }
+ 
+ /* ホーム */
+ .home { padding: 18px 16px; display: flex; flex-direction: column; gap: 16px; }
+-.home-head h1 { margin: 4px 0 0; font-size: 21px; line-height: 1.5; }
+-.mono { font-family: var(--mono); }
+-.mono-dim { font-family: var(--mono); font-size: 12px; color: var(--dim); margin: 0; }
+-.btn-next { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+-.roadmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+-.stage { border-left: 2px solid var(--line-strong); padding-left: 12px; }
+-.stage-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+-.stage-name { font-size: 15px; font-weight: 500; }
+-.plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+-.prow { width: 100%; min-height: 52px; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; background: transparent; text-align: left; cursor: pointer; }
+-.pmark { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 12px; }
+-.pmark-on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+-.ptext { display: flex; flex-direction: column; gap: 2px; }
+-.ptitle { font-size: 14px; font-weight: 500; }
+-.psrc { font-size: 11px; color: var(--dim); }
++.lead { font-size: 14px; color: var(--accent-strong); font-weight: 700; }
++.home-head h1 { margin-top: 4px; font-size: 21px; line-height: 1.5; }
++.dim { font-size: 12px; color: var(--text-3); }
++.btn-next { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 10px 16px; }
++.roadmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
++.stage-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
++.stage-no { font-size: 12px; font-weight: 700; color: var(--accent-strong); background: var(--accent-bg); padding: 1px 8px; border-radius: 999px; flex: none; }
++.stage-name { font-size: 16px; font-weight: 700; }
++.plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
++.prow { width: 100%; min-height: 56px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); text-align: left; cursor: pointer; }
++.prow-clear { border-color: var(--good); background: var(--good-bg); }
++.pmark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 13px; }
++.pmark-on { background: var(--good); color: #fff; border-color: var(--good); font-weight: 700; }
++.ptext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
++.ptitle { font-size: 15px; font-weight: 700; }
++.psrc { font-size: 12px; color: var(--text-3); }
++.banner { padding: 12px 14px; border-radius: 10px; background: var(--good-bg); color: var(--good); font-weight: 700; }
++.pstate { margin-left: auto; flex: none; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
++.pstate-clear { background: var(--good); color: #fff; }
++.pstate-started { background: var(--warn-bg); color: var(--warn); border: 1px solid #e3b26b; }
++.pstate-none { border: 1px solid var(--line-strong); color: var(--text-3); }
+ 
+ /* カード帳 */
+ .cards { list-style: none; margin: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+-.card { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); padding: 12px 14px; }
++.card { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); padding: 14px; }
+ .card-head { display: flex; justify-content: space-between; }
+-.card-title { margin: 6px 0; font-weight: 700; }
+-.card dl { margin: 0; font-size: 14px; line-height: 1.7; }
+-.card dt { font-family: var(--mono); font-size: 12px; color: var(--kw); margin-top: 6px; }
++.card-title { margin: 4px 0 6px; font-weight: 700; font-size: 17px; }
++.card dl { margin: 0; font-size: 15px; }
++.card dt { font-size: 13px; font-weight: 700; color: var(--accent-strong); margin-top: 8px; }
+ .card dd { margin: 0; }
+-.empty { padding: 24px 16px; color: var(--text-3); line-height: 1.7; }
++.empty { padding: 24px 16px; color: var(--text-3); }
+ 
+-.about { padding: 18px 16px; font-size: 14px; line-height: 1.8; color: var(--text-2); }
++.about { padding: 18px 16px; font-size: 15px; color: var(--text-2); }
+ .about h1 { font-size: 20px; color: var(--text); }
+-.about h2 { font-size: 15px; color: var(--text); margin-top: 24px; }
+-.about h3 { font-size: 13px; color: var(--text); }
+-.srclist { padding-left: 18px; font-size: 12px; }
++.about h2 { font-size: 16px; color: var(--text); margin-top: 24px; }
++.about h3 { font-size: 14px; color: var(--text); }
++.about p { margin: 8px 0; }
++.srclist { padding-left: 18px; font-size: 13px; }
+ 
+-button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+-
+-/* ステップ表示 */
+-.steps { list-style: none; margin: 0; padding: 8px 12px; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--bg-deep); font-size: 12px; color: var(--dim); }
+-.steps li { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+-.steps li + li::before { content: "›"; margin-right: 4px; color: var(--line-strong); }
+-.step-no { width: 18px; height: 18px; display: inline-grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; font-family: var(--mono); font-size: 10px; }
+-.step-done { color: var(--text-3); }
+-.step-done .step-no { border-color: var(--accent); color: var(--accent); }
+-.step-now { color: var(--text); font-weight: 700; }
+-.step-now .step-no { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+-
+-/* 結果と問題文 */
+-.result-box { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent-bg); }
+-.result-label { font-size: 12px; color: var(--text-3); }
+-.result-value { font-family: var(--code); font-size: 20px; font-weight: 700; color: var(--accent); word-break: break-all; }
+-.question-text { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; font-size: 14px; line-height: 1.7; color: var(--text-2); }
+-
+-/* 一覧の進み具合 */
+-.banner { margin: 0; padding: 12px 14px; border: 1px solid var(--good); border-radius: 3px; color: var(--good); font-weight: 700; line-height: 1.6; }
+-.pstate { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 2px; }
+-.pstate-clear { background: var(--accent); color: var(--accent-ink); }
+-.pstate-started { border: 1px solid var(--warn); color: var(--warn); }
+-.pstate-none { border: 1px solid var(--line-strong); color: var(--dim); }
+-.prow-clear { border-color: #1f4d47; }
+-.checking .ex { color: var(--accent); font-family: var(--code); font-weight: 500; }
++button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+diff --git a/tests/session.test.ts b/tests/session.test.ts
+index af2288f..a297731 100644
+--- a/tests/session.test.ts
++++ b/tests/session.test.ts
+@@ -51,3 +51,23 @@ describe("momentsFor", () => {
+     expect(momentsFor(smpq1, { mistakes: [], removed: [], usedExamples: [0] })[0]!.id).toBe("clean");
+   });
+ });
++
++import { compareTraces, stepSummary } from "../src/core/session";
++
++describe("compareTraces", () => {
++  it("最大値の問題：ア と イ は2行目の条件で分かれる", () => {
++    const ex = r06q1.examples[0]!;
++    const a = runChoice(r06q1, ex, "ア").trace;
++    const b = runChoice(r06q1, ex, "イ").trace;
++    const { diffIndex, rows } = compareTraces(a, b);
++    expect(diffIndex).not.toBeNull();
++    expect(rows[diffIndex!]!.a!.line).toBe(2);
++    expect(stepSummary(rows[diffIndex!]!.a!.vars)).toContain("【a】 = true");
++    expect(stepSummary(rows[diffIndex!]!.b!.vars)).toContain("【a】 = false");
++  });
++  it("同じ選択肢どうしなら分かれない", () => {
++    const ex = r06q1.examples[0]!;
++    const a = runChoice(r06q1, ex, "イ").trace;
++    expect(compareTraces(a, a).diffIndex).toBeNull();
++  });
++});
+diff --git a/vite.config.ts b/vite.config.ts
+index 030f428..4a43310 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -18,8 +18,8 @@ export default defineConfig({
+         lang: "ja",
+         start_url: "/",
+         display: "standalone",
+-        background_color: "#0D1016",
+-        theme_color: "#0D1016",
++        background_color: "#FFFFFF",
++        theme_color: "#FFFFFF",
+         icons: [
+           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

@@ -153,3 +153,53 @@ export function momentsFor(p: Problem, f: SessionFacts): Moment[] {
 
 /** 解いた記録を表示用に数えるための小さな型。 */
 export type Score = { asked: number; correctFirstTry: number; hints: number };
+
+/** トレースの1ステップを「x = 3、【a】 = true」のような短い文にする（振り返り用）。 */
+export function stepSummary(vars: Vars): string {
+  return Object.entries(vars)
+    .map(([k, v]) => `${k} = ${formatValue(v)}`)
+    .join("、");
+}
+
+export function formatValue(v: Value | undefined): string {
+  if (v === undefined) return "";
+  if (v === null) return "未定義";
+  if (typeof v === "string") return `"${v}"`;
+  if (Array.isArray(v)) return `{${v.map((x) => formatValue(x)).join(", ")}}`;
+  return String(v);
+}
+
+/**
+ * そのステップで「起きたこと」だけを短い文にする。
+ * 値が変わった変数と、条件・空欄（x ≠ y や【b】など、変数名でないもの）だけを出す。
+ */
+export function stepChange(trace: TraceStep[], i: number): string {
+  const step = trace[i];
+  if (!step) return "";
+  const prev = i > 0 ? varsUntil(trace, i - 1) : {};
+  const keys = Object.keys(step.vars).filter((k) => !/^[A-Za-z_]\w*$/.test(k) || k === "return" || !(k in prev) || !sameValue(prev[k]!, step.vars[k]!));
+  const picked: Vars = {};
+  for (const k of keys) picked[k] = step.vars[k]!;
+  return keys.length ? stepSummary(picked) : "（変化なし）";
+}
+
+/** 2つのトレースを並べたときの1行分。 */
+export type CompareRow = { index: number; a?: TraceStep; b?: TraceStep; same: boolean };
+
+/**
+ * 2つの選択肢のトレースを、実行した順に並べる。
+ * diffIndex は最初に動きが分かれた行（同じ行番号・同じ値でなくなった最初の位置）。
+ */
+export function compareTraces(a: TraceStep[], b: TraceStep[]): { rows: CompareRow[]; diffIndex: number | null } {
+  const n = Math.max(a.length, b.length);
+  const rows: CompareRow[] = [];
+  let diffIndex: number | null = null;
+  for (let i = 0; i < n; i++) {
+    const x = a[i];
+    const y = b[i];
+    const same = !!x && !!y && x.line === y.line && sameValue(x.vars, y.vars);
+    if (!same && diffIndex === null) diffIndex = i;
+    rows.push({ index: i, a: x, b: y, same });
+  }
+  return { rows, diffIndex };
+}
