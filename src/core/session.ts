@@ -1,0 +1,155 @@
+// 「一緒に解く」流れのルール。画面に依存しない純粋な関数だけを置く。
+// AIは使わない：同じ問題・同じ記録なら、誰がいつ解いても同じ質問とヒントが出る。
+
+import { MISTAKE_LABEL, type MistakeTag } from "./mistakes";
+import { sameValue } from "./tracer";
+import { verifyAll } from "./verify";
+import type { Problem, TraceStep, Value, Vars } from "./types";
+
+/** トレース中に利用者に聞く質問。答えは数か true / false だけ（電車で数字キーだけで答えられるように）。 */
+export type TraceQuestion = {
+  /** trace の何番目（0始まり）で聞くか */
+  stepIndex: number;
+  line: number;
+  /** 聞く変数名（例："x"、"【a】"、"x ≠ y"） */
+  target: string;
+  expected: number | boolean;
+  /** この行を実行する前の、同じ変数の値（苦手タグの判定に使う） */
+  before?: Value;
+  /** 繰返しの変数か */
+  loopCounter: boolean;
+};
+
+const LOOP_VARS = new Set(["i", "j", "k"]);
+const askable = (v: Value): v is number | boolean => typeof v === "number" || typeof v === "boolean";
+
+/**
+ * トレースの中から、聞く質問を選ぶ。
+ * - その行で値が変わった変数を1つ選ぶ（その行で代入される変数を優先）
+ * - 多すぎるときは、最初と最後を含めて等間隔に間引く
+ */
+export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQuestion[] {
+  const all: TraceQuestion[] = [];
+  const latest: Vars = {};
+  trace.forEach((s, stepIndex) => {
+    const code = p.code[s.line - 1] ?? "";
+    // 関数の宣言の行（引数を受け取るだけ）は聞かない。例で与えた値をなぞるだけになるため
+    if (code.trim().startsWith("○")) {
+      Object.assign(latest, s.vars);
+      return;
+    }
+    const entries = Object.entries(s.vars).sort(([a], [b]) => Number(code.includes(`${b} ←`)) - Number(code.includes(`${a} ←`)));
+    for (const [target, v] of entries) {
+      if (!askable(v)) continue;
+      const changed = !(target in latest) || !sameValue(latest[target]!, v);
+      if (!changed) continue;
+      all.push({ stepIndex, line: s.line, target, expected: v, before: latest[target], loopCounter: LOOP_VARS.has(target) });
+      break;
+    }
+    Object.assign(latest, s.vars);
+  });
+  if (all.length <= max) return all;
+  const picked = new Set<number>();
+  for (let k = 0; k < max; k++) picked.add(Math.round((k * (all.length - 1)) / (max - 1)));
+  return [...picked].sort((a, b) => a - b).map((i) => all[i]!);
+}
+
+/** ある時点までに出てきた変数の最新の値（変数の箱の表示に使う）。 */
+export function varsUntil(trace: TraceStep[], stepIndex: number): Vars {
+  const out: Vars = {};
+  for (let i = 0; i <= stepIndex && i < trace.length; i++) Object.assign(out, trace[i]!.vars);
+  return out;
+}
+
+/** 質問の文面（テンプレート）。 */
+export function questionText(q: TraceQuestion): string {
+  if (typeof q.expected === "boolean") return `${q.line}行目の「${q.target}」は、成り立つ？`;
+  if (q.target === "return") return `${q.line}行目で返す値は？`;
+  return `${q.line}行目を実行したあと、${q.target} の箱の中身は？`;
+}
+
+/** ヒントの文面。1回目は行の読み方、2回目以降は苦手タグに合わせる。 */
+export function hintFor(p: Problem, q: TraceQuestion, tags: MistakeTag[], attempt: number): string {
+  const code = (p.code[q.line - 1] ?? "").trim();
+  if (attempt <= 1) return `${q.line}行目「${code}」を、いまの変数の箱の値で計算してみよう。`;
+  if (typeof q.expected === "boolean" || tags.includes("condition_flip")) {
+    return "条件の両側に、いまの箱の値を入れて比べてみよう。成り立てば「はい」、成り立たなければ「いいえ」。";
+  }
+  if (tags.includes("overwrite")) return `この行で ${q.target} の箱の中身が書き換わるよ。← の右側を計算した値が、新しい中身になる。`;
+  if (tags.includes("loop_boundary")) return `繰返しの行では、${q.target} は 1 ずつ増えていく。1つ前の周の ${q.target} を見てみよう。`;
+  if (tags.includes("index_offset")) return "配列の番号は 1 から始まるよ。箱の上の番号と、添字の変数の値を見比べよう。";
+  return `${q.line}行目の ← の右側だけを、紙に書くつもりで1つずつ計算してみよう。`;
+}
+
+/**
+ * 残っている選択肢を、まだ区別できる例を探す（from 番目以降）。
+ * 見つからなければ null（＝もう1つに絞れている、または区別できない）。
+ */
+export function splittingExample(p: Problem, remaining: string[], from: number): number | null {
+  const verdicts = verifyAll(p).filter((v) => remaining.includes(v.choiceId));
+  for (let e = from; e < p.examples.length; e++) {
+    const results = verdicts.map((v) => v.matches[e]);
+    if (results.some((r) => r) && results.some((r) => !r)) return e;
+  }
+  return null;
+}
+
+/** 攻略カードの候補になる「決め手の瞬間」。 */
+export type Moment = { id: string; label: string; scene: string; action: string; result: string };
+
+export type SessionFacts = {
+  mistakes: { line: number; target: string; tags: MistakeTag[] }[];
+  removed: { choiceId: string; exampleIndex: number }[];
+  usedExamples: number[];
+};
+
+export function momentsFor(p: Problem, f: SessionFacts): Moment[] {
+  const out: Moment[] = [];
+  const answerText = (p.choices[p.answer] ?? []).join(" / ").replaceAll("\n", " / ");
+
+  if (p.format === "fill" && f.removed.length > 0) {
+    const ex = p.examples[0]!;
+    out.push({
+      id: "trial",
+      label: `選択肢を当てはめて回し、${f.removed.length}個消せた`,
+      scene: "空欄に入る選択肢を絞る場面",
+      action: `小さい例（${ex.label}）で、選択肢を1つずつ当てはめて実行した`,
+      result: `期待どおりの値にならない選択肢を消して、${p.answer}（${answerText}）が残った`,
+    });
+  }
+  if (f.usedExamples.some((e) => e > 0)) {
+    const e = Math.max(...f.usedExamples);
+    out.push({
+      id: "second-example",
+      label: "1つ目の例では絞りきれず、別の例で試した",
+      scene: "1つ目の例では、複数の選択肢が同じ値を返す場面",
+      action: `別の例（${p.examples[e]!.label}）でも試した`,
+      result: "例を変えたら合わない選択肢が出てきて、1つに絞れた",
+    });
+  }
+  const m = f.mistakes[0];
+  if (m) {
+    const tag = m.tags[0] ?? "other";
+    const reason = tag === "other" ? "" : `（${MISTAKE_LABEL[tag]}）`;
+    out.push({
+      id: "mistake",
+      label: `${m.line}行目の ${m.target} でつまずいた${reason}`,
+      scene: `${m.line}行目「${(p.code[m.line - 1] ?? "").trim()}」で ${m.target} を追う場面`,
+      action: tag === "other" ? "変数の箱の値を見直して、計算し直した" : `つまずいた理由は「${MISTAKE_LABEL[tag]}」。変数の箱の値を見直して、計算し直した`,
+      result: "次からは、この形の行で箱の中身を書き換えてから先に進む",
+    });
+  }
+  if (out.length === 0) {
+    out.push({
+      id: "clean",
+      label: "最後まで迷わず追えた",
+      scene: `${p.title}を1行ずつ追う場面`,
+      action: "変数の箱の値を1行ごとに更新しながら追った",
+      result: "最後まで迷わずに答えにたどり着けた",
+    });
+  }
+  return out;
+}
+
+/** 解いた記録を表示用に数えるための小さな型。 */
+export type Score = { asked: number; correctFirstTry: number; hints: number };
