@@ -12,7 +12,7 @@ describe.each(problems.map((p) => [p.id, p] as const))("%s の質問", (_id, p) 
 
   it("1問以上・8問以下で、答えはトレースの値と一致する", () => {
     expect(qs.length).toBeGreaterThan(0);
-    expect(qs.length).toBeLessThanOrEqual(8);
+    expect(qs.length).toBeLessThanOrEqual(10);
     for (const q of qs) expect(varsUntil(trace, q.stepIndex)[q.target]).toEqual(q.expected);
   });
 
@@ -90,7 +90,7 @@ describe("ループで聞く内容がそろっている", () => {
         const before = new Set(asked.filter(([, m]) => m === n - 1).map(([k]) => k));
         for (const key of now) expect(before.has(key)).toBe(true);
       }
-      expect(qs.length).toBeLessThanOrEqual(8);
+      expect(qs.length).toBeLessThanOrEqual(10);
     });
   }
 });

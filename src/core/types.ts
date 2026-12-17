@@ -79,4 +79,6 @@ export type Problem = {
   ask?: (returnValue: Value) => Value;
   /** 選択肢とは独立に正解（問われている値）を計算する関数（テストで example.expected を確かめるため） */
   oracle: (args: Value[]) => Value;
+  /** グラフの問題だけ：例の引数から、図に描く頂点の数と辺を取り出す */
+  graph?: (args: Value[]) => { nodes: number; edges: Array<[number, number]> };
 };

@@ -30,9 +30,12 @@ const askable = (v: Value): v is number | boolean => typeof v === "number" || ty
  *   （1周目は i を聞いたのに 2周目は別の変数、とならないように）
  * - 多すぎるときは、間引くのではなく「何周目まで聞くか」を減らす。それ以降の周は自分で追う。
  */
-export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQuestion[] {
+export function pickQuestions(p: Problem, trace: TraceStep[], max = 10): TraceQuestion[] {
   const all: TraceQuestion[] = [];
   const latest: Vars = {};
+  // 行ごとに、最初に聞いた変数を覚えておく。同じ行に戻ってきたら（ループの次の周）同じ変数を聞く。
+  // 値が変わらない周（0 を足すだけ、など）でも聞く。「変わらない」と答えるのも大事な練習なので。
+  const slotByLine = new Map<number, string>();
   trace.forEach((s, stepIndex) => {
     const code = p.code[s.line - 1] ?? "";
     // 関数の宣言の行（引数を受け取るだけ）は聞かない。例で与えた値をなぞるだけになるため
@@ -40,12 +43,24 @@ export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQue
       Object.assign(latest, s.vars);
       return;
     }
+    const fixed = slotByLine.get(s.line);
+    if (fixed !== undefined) {
+      const v = s.vars[fixed];
+      if (v !== undefined && askable(v)) {
+        all.push({ stepIndex, line: s.line, target: fixed, expected: v, before: latest[fixed], loopCounter: LOOP_VARS.has(fixed) });
+      }
+      Object.assign(latest, s.vars);
+      return;
+    }
     const entries = Object.entries(s.vars).sort(([a], [b]) => Number(code.includes(`${b} ←`)) - Number(code.includes(`${a} ←`)));
     for (const [target, v] of entries) {
       if (!askable(v)) continue;
       const changed = !(target in latest) || !sameValue(latest[target]!, v);
-      if (!changed) continue;
+      // その行で代入している変数は、値が変わらなくても聞く（例：result ← result ＋ 0）
+      const assignedHere = code.includes(`${target} ←`);
+      if (!changed && !assignedHere) continue;
       all.push({ stepIndex, line: s.line, target, expected: v, before: latest[target], loopCounter: LOOP_VARS.has(target) });
+      slotByLine.set(s.line, target);
       break;
     }
     Object.assign(latest, s.vars);

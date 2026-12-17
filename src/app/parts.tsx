@@ -70,7 +70,7 @@ export function CodeView({ code, current, fills }: { code: string[]; current?: n
 }
 
 /** 変数の箱。配列は要素番号つきの箱の並び、二次元配列は表で描く。 */
-export function MemoryView({ vars, hidden, changed }: { vars: Vars; hidden?: string; changed?: string[] }) {
+export function MemoryView({ vars, hidden, hiddenBefore, changed }: { vars: Vars; hidden?: string; hiddenBefore?: Value; changed?: string[] }) {
   const entries = Object.entries(vars).filter(([k]) => k !== "return" && k !== "出力");
   if (entries.length === 0) return null;
   return (
@@ -84,7 +84,17 @@ export function MemoryView({ vars, hidden, changed }: { vars: Vars; hidden?: str
             <div key={k} className="mem-item">
               <span className={`mem-name${isHidden ? " mem-name-q" : ""}`}>{k}</span>
               {isHidden ? (
-                <span className="mem-box mem-q">?</span>
+                hiddenBefore !== undefined && !Array.isArray(hiddenBefore) ? (
+                  <span className="mem-before-row">
+                    <span className="mem-box mem-old" aria-label={`前の値 ${fmt(hiddenBefore)}`}>
+                      {fmt(hiddenBefore)}
+                    </span>
+                    <span className="mem-arrow" aria-hidden="true">→</span>
+                    <span className="mem-box mem-q">?</span>
+                  </span>
+                ) : (
+                  <span className="mem-box mem-q">?</span>
+                )
               ) : Array.isArray(v) && v.length > 0 && Array.isArray(v[0]) ? (
                 <Matrix m={v as Value[][]} />
               ) : Array.isArray(v) ? (
@@ -170,5 +180,45 @@ export function Say({ children }: { children: ReactNode }) {
       <span className="say-who">先輩</span>
       <span className="say-text">{children}</span>
     </p>
+  );
+}
+
+/**
+ * グラフの図。頂点を円の上に並べ、辺を線で結ぶ。
+ * current を渡すと、その辺（1始まり）と両端の頂点を色付きで示す。
+ */
+export function GraphView({ nodes, edges, current, caption }: { nodes: number; edges: Array<[number, number]>; current?: number; caption?: string }) {
+  const W = 260;
+  const H = 200;
+  const R = 70;
+  const pos = (n: number) => {
+    const a = -Math.PI / 2 + ((n - 1) * 2 * Math.PI) / nodes;
+    return { x: W / 2 + R * Math.cos(a), y: H / 2 + R * Math.sin(a) };
+  };
+  const cur = current !== undefined ? edges[current - 1] : undefined;
+  return (
+    <figure className="graph">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`頂点${nodes}個、辺${edges.length}本のグラフ`}>
+        {edges.map(([u, v], i) => {
+          const a = pos(u);
+          const b = pos(v);
+          const on = current === i + 1;
+          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={on ? "g-edge g-edge-on" : "g-edge"} />;
+        })}
+        {Array.from({ length: nodes }, (_, k) => k + 1).map((n) => {
+          const { x, y } = pos(n);
+          const on = cur !== undefined && (cur[0] === n || cur[1] === n);
+          return (
+            <g key={n} className={on ? "g-node g-node-on" : "g-node"}>
+              <circle cx={x} cy={y} r={15} />
+              <text x={x} y={y} textAnchor="middle" dominantBaseline="central">
+                {n}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
   );
 }

@@ -231,3 +231,19 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .problem-text summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--accent-strong); }
 .problem-text[open] { padding-bottom: 12px; }
 .problem-text .desc-p + .desc-p { margin-top: 8px; }
+
+/* 前の値 → ？ */
+.mem-before-row { display: inline-flex; align-items: center; gap: 6px; }
+.mem-old { color: var(--text-3); background: var(--bg-soft); }
+.mem-arrow { color: var(--text-3); }
+
+/* グラフの図 */
+.graph { margin: 0; padding: 8px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.graph svg { width: 100%; max-width: 260px; height: auto; }
+.graph figcaption { font-size: 13px; color: var(--text-2); text-align: center; }
+.g-edge { stroke: var(--line-strong); stroke-width: 2; }
+.g-edge-on { stroke: var(--accent); stroke-width: 4; }
+.g-node circle { fill: var(--bg); stroke: var(--text-3); stroke-width: 1.5; }
+.g-node text { font: 700 14px var(--code); fill: var(--text); }
+.g-node-on circle { fill: var(--accent); stroke: var(--accent); }
+.g-node-on text { fill: #fff; }

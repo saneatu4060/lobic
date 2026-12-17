@@ -94,6 +94,7 @@ export const r06q3: Problem = {
     t.step(9, { return: adjMatrix });
     return adjMatrix;
   },
+  graph: (args) => ({ nodes: args[1] as number, edges: (args[0] as Edge[]).map(([u, v]) => [u, v] as [number, number]) }),
   oracle: (args) => {
     const edgeList = args[0] as Edge[];
     const n = args[1] as number;

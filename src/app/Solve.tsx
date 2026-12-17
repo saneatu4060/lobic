@@ -5,7 +5,7 @@ import { compareTraces, hintFor, stepChange, momentsFor, pickQuestions, question
 import { sameValue } from "../core/tracer";
 import type { Problem, Vars } from "../core/types";
 import { answerOf, runChoice, verifyAll, type ChoiceRun } from "../core/verify";
-import { CodeView, Header, Keypad, MemoryView, Say, fmt } from "./parts";
+import { CodeView, GraphView, Header, Keypad, MemoryView, Say, fmt } from "./parts";
 import { idbLogStore, newId, saveCard } from "./storage";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -173,6 +173,7 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
             fills={fillsOf(phase.choiceId)}
             choiceId={phase.choiceId}
             exampleLabel={p.examples[phase.exampleIndex]!.label}
+            exampleIndex={phase.exampleIndex}
             compareWith={phase.choiceId ? previousTried(phase.exampleIndex, phase.choiceId) : undefined}
             combo={combo}
             onAnswer={(q, given, attempt) => {
@@ -278,6 +279,15 @@ function SourceLine({ p }: { p: Problem }) {
   );
 }
 
+/** グラフの問題だけ、例のグラフを図で見せる */
+function ExampleGraph({ p, exampleIndex = 0, current }: { p: Problem; exampleIndex?: number; current?: number }) {
+  if (!p.graph) return null;
+  const g = p.graph(p.examples[exampleIndex]!.args);
+  const e = current !== undefined ? g.edges[current - 1] : undefined;
+  const caption = e ? `いま見ている辺：{${e[0]}, ${e[1]}}（頂点${e[0]}と頂点${e[1]}を結ぶ線）` : `例のグラフ：頂点${g.nodes}個、辺${g.edges.length}本。線に向きはない`;
+  return <GraphView nodes={g.nodes} edges={g.edges} current={current} caption={caption} />;
+}
+
 /** 問題文。どの画面からでも開いて読み返せるようにする。 */
 function ProblemText({ p, open }: { p: Problem; open: boolean }) {
   return (
@@ -288,6 +298,7 @@ function ProblemText({ p, open }: { p: Problem; open: boolean }) {
           {d}
         </p>
       ))}
+      <ExampleGraph p={p} />
     </details>
   );
 }
@@ -304,6 +315,7 @@ function Purpose({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; o
             {d}
           </p>
         ))}
+        <ExampleGraph p={p} />
       </section>
       <CodeView code={p.code} />
       <section className="panel">
@@ -493,6 +505,7 @@ function Trace({
   fills,
   choiceId,
   exampleLabel,
+  exampleIndex,
   compareWith,
   combo,
   onAnswer,
@@ -504,6 +517,7 @@ function Trace({
   fills?: Record<string, string>;
   choiceId: string | null;
   exampleLabel: string;
+  exampleIndex: number;
   compareWith?: Tried;
   combo: number;
   onAnswer: (q: Question, given: number | boolean, attempt: number) => MistakeTag[];
@@ -598,7 +612,8 @@ function Trace({
         )}
       </p>
       <CodeView code={p.code} current={step.line} fills={fills} />
-      <MemoryView vars={vars} hidden={atQ ? q.target : undefined} changed={atQ ? [] : changed} />
+      <MemoryView vars={vars} hidden={atQ ? q.target : undefined} hiddenBefore={atQ && typeof q.before === "number" ? q.before : undefined} changed={atQ ? [] : changed} />
+      {p.graph && <ExampleGraph p={p} exampleIndex={exampleIndex} current={typeof vars.i === "number" ? vars.i : undefined} />}
       <section className="panel" ref={panelRef}>
         {flash && <p className="ok-line">{flash}</p>}
         {compareNote && <p className={`compare-note compare-${compareNote.kind}`}>{compareNote.text}</p>}
@@ -857,7 +872,7 @@ function CardStep({ p, facts, score, onSaved }: { p: Problem; facts: SessionFact
   return (
     <section className="panel">
       <p className="ok-line">
-        ✓ 正解！ 一発正解 {score.firstTry}/{score.asked} ・ ヒント {score.hints}回
+        {score.asked > 0 ? `✓ 正解！ 一発正解 ${score.firstTry}/${score.asked} ・ ヒント ${score.hints}回` : "✓ 正解！ 1行ずつ追わずに正解"}
       </p>
       <Say>決め手になった瞬間を、攻略カードに残そう。どれが一番効いた？</Say>
       <div className="options">
