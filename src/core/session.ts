@@ -26,7 +26,9 @@ const askable = (v: Value): v is number | boolean => typeof v === "number" || ty
 /**
  * トレースの中から、聞く質問を選ぶ。
  * - その行で値が変わった変数を1つ選ぶ（その行で代入される変数を優先）
- * - 多すぎるときは、最初と最後を含めて等間隔に間引く
+ * - 「何行目のどの変数を聞くか」を1つの枠とみなし、ループの1周目で聞いた枠は2周目以降も同じものを聞く。
+ *   （1周目は i を聞いたのに 2周目は別の変数、とならないように）
+ * - 多すぎるときは、間引くのではなく「何周目まで聞くか」を減らす。それ以降の周は自分で追う。
  */
 export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQuestion[] {
   const all: TraceQuestion[] = [];
@@ -49,9 +51,36 @@ export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQue
     Object.assign(latest, s.vars);
   });
   if (all.length <= max) return all;
-  const picked = new Set<number>();
-  for (let k = 0; k < max; k++) picked.add(Math.round((k * (all.length - 1)) / (max - 1)));
-  return [...picked].sort((a, b) => a - b).map((i) => all[i]!);
+
+  // 枠（行と変数の組）ごとに、何回目に出てきたかを数える
+  const slotOf = (q: TraceQuestion) => `${q.line}|${q.target}`;
+  const nth = new Map<TraceQuestion, number>();
+  const counts = new Map<string, number>();
+  for (const q of all) {
+    const c = (counts.get(slotOf(q)) ?? 0) + 1;
+    counts.set(slotOf(q), c);
+    nth.set(q, c);
+  }
+  // 何周目まで聞くか（K）を、質問数が max 以内に収まる一番大きい値にする
+  const total = (k: number) => [...counts.values()].reduce((n, c) => n + Math.min(c, k), 0);
+  let k = 1;
+  while (total(k + 1) <= max && k < Math.max(...counts.values())) k++;
+  let picked = all.filter((q) => nth.get(q)! <= k);
+  // まだ余裕があれば、次の周の質問を足す。ループの変数（i など）を先に足して、周ごとの変化を追えるようにする
+  const extra = all
+    .filter((q) => nth.get(q) === k + 1)
+    .sort((a, b) => Number(b.loopCounter) - Number(a.loopCounter) || a.stepIndex - b.stepIndex);
+  for (const q of extra) {
+    if (picked.length >= max) break;
+    picked.push(q);
+  }
+  picked.sort((a, b) => a.stepIndex - b.stepIndex);
+  if (picked.length > max) {
+    // 1周ずつでも多すぎるときは、最初の枠から順に取り、最後の質問（たいてい return）は必ず残す
+    const last = picked[picked.length - 1]!;
+    picked = [...picked.slice(0, max - 1), last];
+  }
+  return picked;
 }
 
 /** ある時点までに出てきた変数の最新の値（変数の箱の表示に使う）。 */

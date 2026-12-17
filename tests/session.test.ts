@@ -71,3 +71,26 @@ describe("compareTraces", () => {
     expect(compareTraces(a, a).diffIndex).toBeNull();
   });
 });
+
+describe("ループで聞く内容がそろっている", () => {
+  for (const p of problems) {
+    it(`${p.id}: 2周目で聞く枠は、1周目でも聞いている`, () => {
+      const qs = pickQuestions(p, runChoice(p, p.examples[0]!, p.answer).trace);
+      const seen = new Map<string, number>();
+      const asked: Array<[string, number]> = [];
+      for (const q of qs) {
+        const key = `${q.line}|${q.target}`;
+        const n = (seen.get(key) ?? 0) + 1;
+        seen.set(key, n);
+        asked.push([key, n]);
+      }
+      const maxN = Math.max(...asked.map(([, n]) => n));
+      for (let n = 2; n <= maxN; n++) {
+        const now = new Set(asked.filter(([, m]) => m === n).map(([k]) => k));
+        const before = new Set(asked.filter(([, m]) => m === n - 1).map(([k]) => k));
+        for (const key of now) expect(before.has(key)).toBe(true);
+      }
+      expect(qs.length).toBeLessThanOrEqual(8);
+    });
+  }
+});

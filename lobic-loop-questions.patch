@@ -1,0 +1,86 @@
+diff --git a/src/core/session.ts b/src/core/session.ts
+index 80f5d07..13c2793 100644
+--- a/src/core/session.ts
++++ b/src/core/session.ts
+@@ -26,7 +26,9 @@ const askable = (v: Value): v is number | boolean => typeof v === "number" || ty
+ /**
+  * トレースの中から、聞く質問を選ぶ。
+  * - その行で値が変わった変数を1つ選ぶ（その行で代入される変数を優先）
+- * - 多すぎるときは、最初と最後を含めて等間隔に間引く
++ * - 「何行目のどの変数を聞くか」を1つの枠とみなし、ループの1周目で聞いた枠は2周目以降も同じものを聞く。
++ *   （1周目は i を聞いたのに 2周目は別の変数、とならないように）
++ * - 多すぎるときは、間引くのではなく「何周目まで聞くか」を減らす。それ以降の周は自分で追う。
+  */
+ export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQuestion[] {
+   const all: TraceQuestion[] = [];
+@@ -49,9 +51,36 @@ export function pickQuestions(p: Problem, trace: TraceStep[], max = 8): TraceQue
+     Object.assign(latest, s.vars);
+   });
+   if (all.length <= max) return all;
+-  const picked = new Set<number>();
+-  for (let k = 0; k < max; k++) picked.add(Math.round((k * (all.length - 1)) / (max - 1)));
+-  return [...picked].sort((a, b) => a - b).map((i) => all[i]!);
++
++  // 枠（行と変数の組）ごとに、何回目に出てきたかを数える
++  const slotOf = (q: TraceQuestion) => `${q.line}|${q.target}`;
++  const nth = new Map<TraceQuestion, number>();
++  const counts = new Map<string, number>();
++  for (const q of all) {
++    const c = (counts.get(slotOf(q)) ?? 0) + 1;
++    counts.set(slotOf(q), c);
++    nth.set(q, c);
++  }
++  // 何周目まで聞くか（K）を、質問数が max 以内に収まる一番大きい値にする
++  const total = (k: number) => [...counts.values()].reduce((n, c) => n + Math.min(c, k), 0);
++  let k = 1;
++  while (total(k + 1) <= max && k < Math.max(...counts.values())) k++;
++  let picked = all.filter((q) => nth.get(q)! <= k);
++  // まだ余裕があれば、次の周の質問を足す。ループの変数（i など）を先に足して、周ごとの変化を追えるようにする
++  const extra = all
++    .filter((q) => nth.get(q) === k + 1)
++    .sort((a, b) => Number(b.loopCounter) - Number(a.loopCounter) || a.stepIndex - b.stepIndex);
++  for (const q of extra) {
++    if (picked.length >= max) break;
++    picked.push(q);
++  }
++  picked.sort((a, b) => a.stepIndex - b.stepIndex);
++  if (picked.length > max) {
++    // 1周ずつでも多すぎるときは、最初の枠から順に取り、最後の質問（たいてい return）は必ず残す
++    const last = picked[picked.length - 1]!;
++    picked = [...picked.slice(0, max - 1), last];
++  }
++  return picked;
+ }
+ 
+ /** ある時点までに出てきた変数の最新の値（変数の箱の表示に使う）。 */
+diff --git a/tests/session.test.ts b/tests/session.test.ts
+index a297731..0e0f728 100644
+--- a/tests/session.test.ts
++++ b/tests/session.test.ts
+@@ -71,3 +71,26 @@ describe("compareTraces", () => {
+     expect(compareTraces(a, a).diffIndex).toBeNull();
+   });
+ });
++
++describe("ループで聞く内容がそろっている", () => {
++  for (const p of problems) {
++    it(`${p.id}: 2周目で聞く枠は、1周目でも聞いている`, () => {
++      const qs = pickQuestions(p, runChoice(p, p.examples[0]!, p.answer).trace);
++      const seen = new Map<string, number>();
++      const asked: Array<[string, number]> = [];
++      for (const q of qs) {
++        const key = `${q.line}|${q.target}`;
++        const n = (seen.get(key) ?? 0) + 1;
++        seen.set(key, n);
++        asked.push([key, n]);
++      }
++      const maxN = Math.max(...asked.map(([, n]) => n));
++      for (let n = 2; n <= maxN; n++) {
++        const now = new Set(asked.filter(([, m]) => m === n).map(([k]) => k));
++        const before = new Set(asked.filter(([, m]) => m === n - 1).map(([k]) => k));
++        for (const key of now) expect(before.has(key)).toBe(true);
++      }
++      expect(qs.length).toBeLessThanOrEqual(8);
++    });
++  }
++});
