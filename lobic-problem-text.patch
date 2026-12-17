@@ -1,0 +1,56 @@
+diff --git a/src/app/Solve.tsx b/src/app/Solve.tsx
+index 0d11f5c..d4f8e4e 100644
+--- a/src/app/Solve.tsx
++++ b/src/app/Solve.tsx
+@@ -150,6 +150,7 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
+         ))}
+       </ol>
+       <main className="main">
++        {phase.k !== "purpose" && phase.k !== "card" && phase.k !== "done" && <ProblemText key={phase.k} p={p} open={phase.k === "expect"} />}
+         {phase.k === "purpose" && <Purpose p={p} log={log} onDone={() => setPhase(p.format === "fill" ? { k: "expect" } : { k: "trace", run: runChoice(p, ex, p.answer), choiceId: null, exampleIndex: 0 })} />}
+         {phase.k === "expect" && <Expect p={p} log={log} onDone={() => setPhase({ k: "pick" })} />}
+         {phase.k === "pick" && (
+@@ -277,6 +278,20 @@ function SourceLine({ p }: { p: Problem }) {
+   );
+ }
+ 
++/** 問題文。どの画面からでも開いて読み返せるようにする。 */
++function ProblemText({ p, open }: { p: Problem; open: boolean }) {
++  return (
++    <details className="problem-text" open={open}>
++      <summary>問題文を見る</summary>
++      {p.description.map((d, i) => (
++        <p key={i} className="desc-p">
++          {d}
++        </p>
++      ))}
++    </details>
++  );
++}
++
+ function Purpose({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; onDone: () => void }) {
+   const [picked, setPicked] = useState<number | null>(null);
+   const [miss, setMiss] = useState(false);
+@@ -330,7 +345,7 @@ function Expect({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; on
+     <>
+       <CodeView code={p.code} />
+       <section className="panel">
+-        <Say>選択肢を見る前に、小さい例で「答えがどうなるはずか」を決めておこう。</Say>
++        <Say>選択肢を見る前に、小さい例で「答えがどうなるはずか」を決めておこう。問題文は上で読み返せるよ。</Say>
+         <p className="example">例：{ex.label}</p>
+         {numeric && tries < 2 ? (
+           <>
+diff --git a/src/styles.css b/src/styles.css
+index f14c25e..99da277 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -225,3 +225,9 @@ h1, h2, p { margin: 0; }
+ .srclist { padding-left: 18px; font-size: 13px; }
+ 
+ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
++
++/* 問題文（どの画面からでも開ける） */
++.problem-text { margin: 12px 12px 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
++.problem-text summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--accent-strong); }
++.problem-text[open] { padding-bottom: 12px; }
++.problem-text .desc-p + .desc-p { margin-top: 8px; }

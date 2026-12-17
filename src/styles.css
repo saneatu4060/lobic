@@ -225,3 +225,9 @@ h1, h2, p { margin: 0; }
 .srclist { padding-left: 18px; font-size: 13px; }
 
 button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* 問題文（どの画面からでも開ける） */
+.problem-text { margin: 12px 12px 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
+.problem-text summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 15px; font-weight: 700; color: var(--accent-strong); }
+.problem-text[open] { padding-bottom: 12px; }
+.problem-text .desc-p + .desc-p { margin-top: 8px; }

@@ -150,6 +150,7 @@ export function Solve({ problem: p, onExit, onNext }: { problem: Problem; onExit
         ))}
       </ol>
       <main className="main">
+        {phase.k !== "purpose" && phase.k !== "card" && phase.k !== "done" && <ProblemText key={phase.k} p={p} open={phase.k === "expect"} />}
         {phase.k === "purpose" && <Purpose p={p} log={log} onDone={() => setPhase(p.format === "fill" ? { k: "expect" } : { k: "trace", run: runChoice(p, ex, p.answer), choiceId: null, exampleIndex: 0 })} />}
         {phase.k === "expect" && <Expect p={p} log={log} onDone={() => setPhase({ k: "pick" })} />}
         {phase.k === "pick" && (
@@ -277,6 +278,20 @@ function SourceLine({ p }: { p: Problem }) {
   );
 }
 
+/** 問題文。どの画面からでも開いて読み返せるようにする。 */
+function ProblemText({ p, open }: { p: Problem; open: boolean }) {
+  return (
+    <details className="problem-text" open={open}>
+      <summary>問題文を見る</summary>
+      {p.description.map((d, i) => (
+        <p key={i} className="desc-p">
+          {d}
+        </p>
+      ))}
+    </details>
+  );
+}
+
 function Purpose({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; onDone: () => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [miss, setMiss] = useState(false);
@@ -330,7 +345,7 @@ function Expect({ p, log, onDone }: { p: Problem; log: (e: NewEvent) => void; on
     <>
       <CodeView code={p.code} />
       <section className="panel">
-        <Say>選択肢を見る前に、小さい例で「答えがどうなるはずか」を決めておこう。</Say>
+        <Say>選択肢を見る前に、小さい例で「答えがどうなるはずか」を決めておこう。問題文は上で読み返せるよ。</Say>
         <p className="example">例：{ex.label}</p>
         {numeric && tries < 2 ? (
           <>
